@@ -23,7 +23,7 @@ make toolchain-check
 When another Go release is the host default, select the pinned SDK explicitly:
 
 ```bash
-PATH="$HOME/sdk/go1.26.12/bin:$PATH" GOTOOLCHAIN=go1.26.12 make toolchain-check
+GOTOOLCHAIN=go1.26.12 make toolchain-check
 ```
 
 The module requires Go 1.26.12. When `go.mod` omits a `toolchain` directive,

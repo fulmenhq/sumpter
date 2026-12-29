@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/antchfx/xpath"
@@ -56,6 +57,7 @@ func TestXPathStringAndRegexConformanceThreeRoutes(t *testing.T) {
 		{OutputField: "len_norm_sku", XPath: "string-length(normalize-space(SKU))", Type: "integer"},
 		{OutputField: "len_unicode", XPath: "string-length('café')", Type: "integer"},
 		{OutputField: "norm_sku", XPath: "normalize-space(SKU)", Type: "string"},
+		{OutputField: "norm_nbsp", XPath: "normalize-space(' a\u00A0b ')", Type: "string"},
 		{OutputField: "translate_code", XPath: "translate(RawCode, 'abcd-', 'ABCD_')", Type: "string"},
 		{OutputField: "translate_unicode", XPath: "translate('café', 'é', 'e')", Type: "string"},
 		{OutputField: "lower_sku", XPath: "lower-case(normalize-space(SKU))", Type: "string"},
@@ -122,6 +124,7 @@ func TestXPathStringAndRegexConformanceThreeRoutes(t *testing.T) {
 		"len_norm_sku":             int64(14),
 		"len_unicode":              int64(4),
 		"norm_sku":                 "WGT-2026-ALPHA",
+		"norm_nbsp":                "a\u00A0b",
 		"translate_code":           "AB_12_CD",
 		"translate_unicode":        "cafe",
 		"lower_sku":                "wgt-2026-alpha",
@@ -384,6 +387,16 @@ func TestXPathStringAndRegexLoadTimeAdmission(t *testing.T) {
 			wantSubstr: "xpath starts-with() requires 2 arguments, got 1",
 		},
 		{
+			name:       "replace $$0 on zero-capture pattern rejected",
+			xpath:      "replace(SKU, '^free$', '$$0.00')",
+			wantSubstr: "cannot combine '$$' with '0'",
+		},
+		{
+			name:       "replace $$0 on capturing pattern rejected",
+			xpath:      "replace(SKU, '^([0-9]+)$', '$$0.$1')",
+			wantSubstr: "cannot combine '$$' with '0'",
+		},
+		{
 			name:       "ends-with 1 arg rejected without compile panic",
 			xpath:      "ends-with(SKU)",
 			wantSubstr: "xpath ends-with() requires 2 arguments, got 1",
@@ -443,17 +456,29 @@ func TestXPathStringAndRegexLoadTimeAdmission(t *testing.T) {
 type panickingValueNavigator struct {
 	xpath.NodeNavigator
 	panicElement string
+	panicked     *atomic.Bool
 }
 
 func (p *panickingValueNavigator) Copy() xpath.NodeNavigator {
 	return &panickingValueNavigator{
 		NodeNavigator: p.NodeNavigator.Copy(),
 		panicElement:  p.panicElement,
+		panicked:      p.panicked,
 	}
+}
+
+func (p *panickingValueNavigator) MoveTo(other xpath.NodeNavigator) bool {
+	if wrapped, ok := other.(*panickingValueNavigator); ok {
+		other = wrapped.NodeNavigator
+	}
+	return p.NodeNavigator.MoveTo(other)
 }
 
 func (p *panickingValueNavigator) Value() string {
 	if p.LocalName() == p.panicElement {
+		if p.panicked != nil {
+			p.panicked.Store(true)
+		}
 		panic("synthetic XPath navigator panic")
 	}
 	return p.NodeNavigator.Value()
@@ -462,18 +487,21 @@ func (p *panickingValueNavigator) Value() string {
 type panickingValueNode struct {
 	docnode.Node
 	panicElement string
+	panicked     *atomic.Bool
 }
 
 func (p panickingValueNode) Navigator() xpath.NodeNavigator {
 	return &panickingValueNavigator{
 		NodeNavigator: p.Node.Navigator(),
 		panicElement:  p.panicElement,
+		panicked:      p.panicked,
 	}
 }
 
 type panickingValueFormat struct {
 	docnode.Format
 	panicElement string
+	panicked     *atomic.Bool
 }
 
 func (f panickingValueFormat) NodeOf(nav xpath.NodeNavigator) (docnode.Node, bool) {
@@ -484,7 +512,7 @@ func (f panickingValueFormat) NodeOf(nav xpath.NodeNavigator) (docnode.Node, boo
 	if !ok {
 		return nil, false
 	}
-	return panickingValueNode{Node: n, panicElement: f.panicElement}, true
+	return panickingValueNode{Node: n, panicElement: f.panicElement, panicked: f.panicked}, true
 }
 
 type panickingValueDocument struct {
@@ -509,17 +537,21 @@ func TestXPathRuntimePanicContainment(t *testing.T) {
 	if rec == nil {
 		t.Fatal("findNode //Record[1] returned nil")
 	}
-	panicDoc := panickingValueDocument{
-		root:   panickingValueNode{Node: rec, panicElement: "Tag"},
-		format: panickingValueFormat{Format: doc.Format(), panicElement: "Tag"},
-	}
 
 	t.Run("top-level-field-panic-attributed", func(t *testing.T) {
+		var panicked atomic.Bool
+		panicDoc := panickingValueDocument{
+			root:   panickingValueNode{Node: rec, panicElement: "Tag", panicked: &panicked},
+			format: panickingValueFormat{Format: doc.Format(), panicElement: "Tag", panicked: &panicked},
+		}
 		cfg := preparedFieldConfig(t, []FieldMapping{
 			{OutputField: "overflow_sub", XPath: "string(Tag)", Type: "string"},
 		}, ".", nil)
 
 		_, err := ExtractFieldsWithExternal(panicDoc, cfg, nil)
+		if !panicked.Load() {
+			t.Fatal("expected synthetic panic to fire during top-level evaluation")
+		}
 		if err == nil {
 			t.Fatal("expected error from panicking top-level XPath evaluation, got nil")
 		}
@@ -529,9 +561,10 @@ func TestXPathRuntimePanicContainment(t *testing.T) {
 	})
 
 	t.Run("nested-item-mapping-panic-attributed", func(t *testing.T) {
+		var panicked atomic.Bool
 		itemPanicDoc := panickingValueDocument{
-			root:   panickingValueNode{Node: rec, panicElement: "Item"},
-			format: panickingValueFormat{Format: doc.Format(), panicElement: "Item"},
+			root:   panickingValueNode{Node: rec, panicElement: "Item", panicked: &panicked},
+			format: panickingValueFormat{Format: doc.Format(), panicElement: "Item", panicked: &panicked},
 		}
 		cfg := preparedFieldConfig(t, []FieldMapping{
 			{
@@ -545,6 +578,9 @@ func TestXPathRuntimePanicContainment(t *testing.T) {
 		}, ".", nil)
 
 		_, err := ExtractFieldsWithExternal(itemPanicDoc, cfg, nil)
+		if !panicked.Load() {
+			t.Fatal("expected synthetic panic to fire during nested item_mapping evaluation")
+		}
 		if err == nil {
 			t.Fatal("expected error from panicking nested item_mapping XPath evaluation, got nil")
 		}
@@ -553,13 +589,50 @@ func TestXPathRuntimePanicContainment(t *testing.T) {
 		}
 	})
 
+	t.Run("node-set-predicate-panic-recovered", func(t *testing.T) {
+		var panicked atomic.Bool
+		itemPanicNode := panickingValueNode{Node: rec, panicElement: "Item", panicked: &panicked}
+		itemPanicFmt := panickingValueFormat{Format: doc.Format(), panicElement: "Item", panicked: &panicked}
+		xp, err := compileXPath("Items/Item[normalize-space(.) = 'x']", nil)
+		if err != nil {
+			t.Fatalf("compileXPath: %v", err)
+		}
+		_, err = evaluateNodeSet(itemPanicFmt, itemPanicNode, xp, "Items/Item[normalize-space(.) = 'x']")
+		if !panicked.Load() {
+			t.Fatal("expected synthetic panic to fire during evaluateNodeSet")
+		}
+		if err == nil || !strings.Contains(err.Error(), "panicked") {
+			t.Fatalf("expected panic error from evaluateNodeSet, got: %v", err)
+		}
+	})
+
+	t.Run("xpath-boolean-panic-recovered", func(t *testing.T) {
+		var panicked atomic.Bool
+		rootPanicNode := panickingValueNode{Node: doc.Root(), panicElement: "Tag", panicked: &panicked}
+		matched, err := evaluateXPathBoolean(rootPanicNode, "string(//Tag)")
+		if !panicked.Load() {
+			t.Fatal("expected synthetic panic to fire during evaluateXPathBoolean")
+		}
+		if matched || err == nil || !strings.Contains(err.Error(), "panicked") {
+			t.Fatalf("expected false + panic error from evaluateXPathBoolean, got matched=%v err=%v", matched, err)
+		}
+	})
+
 	t.Run("signature-match-pattern-panic-recovered", func(t *testing.T) {
-		rootPanicNode := panickingValueNode{Node: doc.Root(), panicElement: "Tag"}
-		got := matchesPattern(rootPanicNode, MatchPattern{
+		pat := MatchPattern{
 			PatternID: "panic-sig",
 			Selector:  "string(//Tag)",
 			Weight:    1.0,
-		}, nil)
+		}
+		if !matchesPattern(doc.Root(), pat, nil) {
+			t.Fatal("expected non-panicking baseline matchesPattern(doc.Root()) to return true")
+		}
+		var panicked atomic.Bool
+		rootPanicNode := panickingValueNode{Node: doc.Root(), panicElement: "Tag", panicked: &panicked}
+		got := matchesPattern(rootPanicNode, pat, nil)
+		if !panicked.Load() {
+			t.Fatal("expected synthetic panic to fire inside matchesPattern / evaluateCompiledXPathBoolean")
+		}
 		if got {
 			t.Fatal("expected matchesPattern to recover panic and return false, got true")
 		}

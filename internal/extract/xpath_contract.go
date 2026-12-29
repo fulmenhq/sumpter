@@ -246,9 +246,9 @@ func unquoteXPathStringLiteral(raw string) (string, bool) {
 //
 // Allowed forms:
 //   - Plain text without '$'
-//   - '$$' for a literal '$' (except '$$<digit>' when the pattern has >=1
-//     capturing groups, which antchfx/xpath v1.3.8's naive strings.ReplaceAll
-//     pre-pass would rewrite to '$${<digit>}')
+//   - '$$' for a literal '$' (except '$$0' on any pattern, or '$$1'..'$$9'
+//     when the pattern has >=1 capturing groups, which antchfx/xpath v1.4.1's
+//     strings.ReplaceAll pre-pass for idx >= 0 would rewrite to '$${<digit>}')
 //   - '$0' (not followed by a Unicode letter, digit, or '_') or '${0}' (full match)
 //   - Single-digit '$1'..'$9' (not followed by another digit) or braced
 //     '${1}'..'${N}' where 1 <= N <= re.NumSubexp() and N has no leading zero
@@ -256,10 +256,10 @@ func unquoteXPathStringLiteral(raw string) (string, bool) {
 //
 // Rejected forms:
 //   - '\$' (XPath 2.0 escape not interpreted by Go's regexp.ReplaceAllString)
+//   - '$$0' on any pattern, or '$$1'..'$$9' when NumSubexp() > 0
 //   - Leading-zero numeric group references ('$01', '${01}', '${00}')
 //   - Unbraced '$0' followed by a Unicode letter, digit, or '_' (e.g. '$0USD',
-//     '$0é', '$0١', which Go regexp parses as an unknown group name -> ""
-//     because antchfx only rewrites idx >= 1)
+//     '$0é', '$0١'; require explicit braced '${0}...' for unambiguous boundaries)
 //   - Unbraced multi-digit '$10'..'$99' (require braced '${10}' or '${1}0')
 //   - Out-of-range group references (e.g. '$1' when NumSubexp() == 0, or '$2'
 //     when NumSubexp() == 1)
@@ -291,9 +291,13 @@ func validateXPathReplaceTemplate(repl, pattern string, re *regexp.Regexp) error
 		next := repl[i+1]
 		switch {
 		case next == '$':
-			// Check for '$$<digit>' when the pattern has capturing groups:
-			// antchfx/xpath v1.3.8 runs strings.ReplaceAll(dst, "$1", "${1}")
-			// before ReplaceAllString, which would turn "$$1" into "$${1}".
+			// antchfx/xpath v1.4.1 runs strings.ReplaceAll(dst, "$i", "${i}") for
+			// idx := e.NumSubexp(); idx >= 0; idx-- before ReplaceAllString.
+			// Because idx == 0 runs unconditionally even when NumSubexp() == 0,
+			// "$$0" would always become "$${0}" -> literal "${0}".
+			if i+2 < n && repl[i+2] == '0' {
+				return fmt.Errorf("xpath replace() replacement %q cannot combine '$$' with '0' (use concat('$', ...) or a DSL expression to emit a literal '$0')", repl)
+			}
 			if i+2 < n && repl[i+2] >= '1' && repl[i+2] <= '9' && numSubexp > 0 {
 				return fmt.Errorf("xpath replace() replacement %q cannot combine '$$' with a leading digit when pattern %q has capturing groups", repl, pattern)
 			}

@@ -1136,10 +1136,9 @@ A **literal** trailing factor such as `* -1` was never affected.
 #### XPath union (`|`) document order and priority fallback
 
 Per XPath 1.0 (§3.3 and §4.2), the union operator `|` forms a single
-deduplicated node-set. For forward-axis union branches (and whenever both
-branches contribute at least one distinct node), proximity positions (`[1]`,
-`[2]`), `string()` coercion, and `array` field mappings follow **document
-order**, not the order in which the union operands are written:
+deduplicated node-set. Proximity positions (`[1]`, `[2]`), `string()` coercion,
+and `array` field mappings over a union follow **document order**, not the
+order in which the union operands are written:
 
 - `(Alpha | Beta)[1]`, `(Beta | Alpha)[1]`, and `string(Beta | Alpha)` all
   select the node that appears **first in the document**.
@@ -1223,15 +1222,16 @@ is processed:
 - In `replace(input, pattern, replacement)`, the `replacement` template is
   validated against the compiled `pattern` at load time. Only these `$` forms
   are accepted:
-  - `$$` — literal `$` (when `pattern` has at least one capturing group, `$`
-    followed by a digit after `$$` such as `$$1` is rejected because the
-    underlying engine rewrites `$1` after `$$` expansion; use a zero-capture
-    pattern when emitting a literal `$` followed by digits).
+  - `$$` — literal `$` (`$$0` is rejected on all patterns because the
+    underlying engine rewrites `$0` to `${0}` on every `replace()` call, turning
+    `$$0` into `$${0}`; use `concat('$', ...)` or a Sumpter DSL `expression`
+    when emitting a literal `$0`. Likewise, when `pattern` has at least one
+    capturing group, `$$1`..`$$9` are rejected because the engine rewrites
+    `$1`..`$N` to braced form).
   - `$0` (when not immediately followed by a Unicode letter, digit, or `_`) or
     `${0}` — the entire match. When the full match is followed immediately by a
-    Unicode letter, digit, or `_` (for example `${0}USD` or `${0}é`), use braced
-    `${0}` because the pinned engine only rewrites `$1`..`$N` to braced form and
-    Go's `regexp` otherwise parses `$0USD` or `$0é` as an unbraced group name.
+    Unicode letter, digit, or `_` (for example `${0}USD` or `${0}é`), use
+    explicit braced `${0}` so the group boundary is unambiguous.
   - Single-digit `$1`..`$9` (not followed by another digit) or braced
     `${1}`..`${N}` (without leading zeros) — numbered capturing group `1..N`,
     which must be within the number of capturing groups in `pattern`
@@ -1272,11 +1272,12 @@ supported by the pinned XPath engine and are rejected at config load:
   and `translate(s, from, to)` operate on Unicode codepoints (runes) rather than
   raw UTF-8 bytes, and `substring` rounds fractional bounds with XPath 1.0
   `round()` and clips lengths that extend past the end of `s`.
-- **Unicode whitespace in `normalize-space`:** Both XPath `normalize-space()`
-  and DSL `normalize_space()` use Go's `unicode.IsSpace` definition (with XPath
-  `v1.4.1+` collapsing XML whitespace characters `\x20`, `\t`, `\r`, `\n`),
-  whereas DSL `normalize_space()` also collapses Unicode space separators such
-  as `\u00A0` (non-breaking space).
+- **XML 1.0 vs. Unicode whitespace in `normalize-space`:** Under
+  `antchfx/xpath` `v1.4.1+`, XPath `normalize-space()` trims and collapses only
+  XML 1.0 `S` whitespace (`\x20`, `\t`, `\r`, `\n`), leaving non-ASCII spaces
+  such as `\u00A0` (non-breaking space) intact. By contrast, Sumpter DSL
+  `normalize_space()` uses Go's `unicode.IsSpace` definition and collapses
+  Unicode space separators including `\u00A0`.
 
 **When to use XPath functions vs. Sumpter DSL `expression` mappings:**
 
@@ -1284,10 +1285,11 @@ supported by the pinned XPath engine and are rejected at config load:
   predicates (for example `Line[matches(SKU, '^NM_')]/Amount`), and nested
   `item_mapping` / `polymorphic_mapping` fields (which are XPath-only).
 - Prefer a **Sumpter DSL `expression`** mapping for top-level scalar fields
-  when you need `upper(...)`, rune-aware `string_length(...)` or visual masking
-  (`mask_tail`, `mask_middle`), operator-overridable list membership
-  (`starts_with_any`, `value_in`), external reference tables (`in_reference`,
-  `lookup_reference`), or multi-branch conditional (`? :`) logic.
+  when you need `upper(...)`, nil-safe `string_length(...)` over derived or
+  parameter fields, visual masking (`mask_tail`, `mask_middle`),
+  operator-overridable list membership (`starts_with_any`, `value_in`),
+  external reference tables (`in_reference`, `lookup_reference`), or
+  multi-branch conditional (`? :`) logic.
 
 #### XPath numeric coercion and `NaN` guard
 
