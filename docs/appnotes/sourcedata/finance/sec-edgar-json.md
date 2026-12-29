@@ -15,14 +15,14 @@ they differ from the XBRL recipe. No SEC data ships with the repo.
 
 ## Sources
 
-| Item | companyfacts | submissions |
-| --- | --- | --- |
-| Per-company URL | `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` | `https://data.sec.gov/submissions/CIK##########.json` |
-| Bulk archive | `https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip` | `https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip` |
-| Bulk rebuild | Nightly | Nightly |
-| Content | All facts for one company from non-custom taxonomies | Company metadata and filing history |
-| Format | One JSON document per company | One JSON document per company |
-| Documentation reviewed | 2026-09-29 | 2026-09-29 |
+| Item                   | companyfacts                                                           | submissions                                                               |
+| ---------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Per-company URL        | `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json`        | `https://data.sec.gov/submissions/CIK##########.json`                     |
+| Bulk archive           | `https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip` | `https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip` |
+| Bulk rebuild           | Nightly                                                                | Nightly                                                                   |
+| Content                | All facts for one company from non-custom taxonomies                   | Company metadata and filing history                                       |
+| Format                 | One JSON document per company                                          | One JSON document per company                                             |
+| Documentation reviewed | 2026-09-29                                                             | 2026-09-29                                                                |
 
 `##########` is the 10-digit CIK, zero-padded. The APIs need no
 authentication. Automated access must follow the SEC fair-access rules,
@@ -43,7 +43,16 @@ request-rate limit; see the SEC developer resources and
         "description": "...",
         "units": {
           "USD": [
-            { "end": "YYYY-MM-DD", "val": 0, "accn": "...", "fy": 0, "fp": "...", "form": "...", "filed": "YYYY-MM-DD", "frame": "..." }
+            {
+              "end": "YYYY-MM-DD",
+              "val": 0,
+              "accn": "...",
+              "fy": 0,
+              "fp": "...",
+              "form": "...",
+              "filed": "YYYY-MM-DD",
+              "frame": "..."
+            }
           ]
         }
       }
@@ -91,11 +100,11 @@ Other units (`shares`, `USD/shares`, `pure`) and taxonomies (`dei`, `ifrs-full`,
 
 ### Routes
 
-| Route | Eligible | Notes |
-| --- | --- | --- |
-| Whole document | Yes | Default below the large-file threshold |
-| Record by record | No | Each fact reads `cik` and `entityName` from the document root, so the signature is document-scoped |
-| Record index | No | Refused: record-index JSON extraction requires `match_scope: record` |
+| Route            | Eligible | Notes                                                                                              |
+| ---------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| Whole document   | Yes      | Default below the large-file threshold                                                             |
+| Record by record | No       | Each fact reads `cik` and `entityName` from the document root, so the signature is document-scoped |
+| Record index     | No       | Refused: record-index JSON extraction requires `match_scope: record`                               |
 
 A companyfacts document above the large-file threshold fails with a route
 error; `--allow-large-files` parses it as one document.
@@ -117,11 +126,11 @@ array refers to the same filing.
 
 ### Routes
 
-| Route | Eligible | Notes |
-| --- | --- | --- |
-| Whole document | Yes | One record per document |
-| Record by record | No | Document-scoped signature |
-| Record index | No | One record per document; nothing to parallelize within a file |
+| Route            | Eligible | Notes                                                         |
+| ---------------- | -------- | ------------------------------------------------------------- |
+| Whole document   | Yes      | One record per document                                       |
+| Record by record | No       | Document-scoped signature                                     |
+| Record index     | No       | One record per document; nothing to parallelize within a file |
 
 ## Reproduction
 
@@ -164,12 +173,12 @@ The [XBRL recipe](../../../user-guide/public-data-examples.md#sec-edgar-xbrl--fi
 reads a filing's XBRL schema and linkbase files. companyfacts is a derived,
 per-company view of reported facts across all filings.
 
-| Aspect | companyfacts JSON | XBRL filing |
-| --- | --- | --- |
-| Scope | One company, all filings | One filing |
-| Record | One reported fact | Schema roles, linkbases |
-| Custom taxonomies | Excluded | Included |
-| Namespaces | None; taxonomy is a member name | `xs:`, `link:` and filer namespaces |
+| Aspect            | companyfacts JSON               | XBRL filing                         |
+| ----------------- | ------------------------------- | ----------------------------------- |
+| Scope             | One company, all filings        | One filing                          |
+| Record            | One reported fact               | Schema roles, linkbases             |
+| Custom taxonomies | Excluded                        | Included                            |
+| Namespaces        | None; taxonomy is a member name | `xs:`, `link:` and filer namespaces |
 
 This note makes no row-parity claim between companyfacts and the facts in the
 underlying filings: companyfacts omits custom-taxonomy facts and is a derived

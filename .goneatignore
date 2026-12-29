@@ -46,6 +46,13 @@ Thumbs.db
 # Test fixtures and data
 testdata/
 fixtures/
+examples/cases/15-ndjson-records/input.json
+examples/cases/95-negative-malformed-json/input.json
+examples/cases/96-negative-truncated-json/input.json
+internal/assets/embedded_examples/examples/cases/15-ndjson-records/input.json
+internal/assets/embedded_examples/examples/cases/95-negative-malformed-json/input.json
+internal/assets/embedded_examples/examples/cases/96-negative-truncated-json/input.json
+internal/processrun/embedded/
 
 # Documentation build artifacts
 docs/build/

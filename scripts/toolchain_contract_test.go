@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-const toolchainTestVersion = "1.26.10"
+const toolchainTestVersion = "1.26.12"
 
 type toolchainFixture struct {
 	root   string
@@ -37,7 +37,7 @@ func newToolchainFixture(t *testing.T, goMod string) toolchainFixture {
 	}
 	toolchainWriteFile(t, f.script, source, 0o700)
 	toolchainWriteFile(t, filepath.Join(root, "go.mod"), []byte(goMod), 0o600)
-	toolchainWriteFile(t, filepath.Join(root, "config", "toolchain.env"), []byte("SUMPTER_GO_VERSION="+toolchainTestVersion+"\nSUMPTER_GOLANGCI_LINT_VERSION=v2.14.0\nSUMPTER_EXPECTED_GOFLAGS=\n"), 0o600)
+	toolchainWriteFile(t, filepath.Join(root, "config", "toolchain.env"), []byte("SUMPTER_GO_VERSION="+toolchainTestVersion+"\nSUMPTER_GOLANGCI_LINT_VERSION=v2.15.0\nSUMPTER_EXPECTED_GOFLAGS=\n"), 0o600)
 	return f
 }
 

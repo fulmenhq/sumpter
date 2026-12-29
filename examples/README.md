@@ -52,35 +52,35 @@ late failure and cannot be retracted by the producer. Later validation/publish
 errors can leave committed files, and prior completed inputs can remain; see
 [publication boundaries](../docs/extract-workflow.md#recordsink-streaming-contract).
 
-| Case                                             | Feature                                           |
-| ------------------------------------------------ | ------------------------------------------------- |
-| `01-basic-extraction`                            | XPath scalar extraction                           |
-| `02-multi-record-line-items`                     | Array `item_mapping`                              |
-| `03-summaries-with-remainder`                    | Summary components and remainder                  |
-| `04-validation-metadata-clean`                   | Validation metadata accumulations and validations |
-| `05-validation-metadata-reconciliation`          | Validation metadata reconciliation                |
-| `05b-validation-metadata-grouped-reconciliation` | Declarative reconciliation grouping               |
-| `06-derived-field-convenience-sums`              | Expression fields                                 |
-| `06b-derived-field-ternary`                      | Conditional expression fields                     |
-| `07-declared-parameters-injection`               | Declared parameters                               |
-| `08-polymorphic-line-items`                      | Polymorphic array mapping                         |
-| `09-predicate-match-selector`                    | Predicate match selectors                         |
-| `10-optional-fields`                             | Optional fields and boolean coercion              |
-| `14-json-basic-extraction`                       | JSON input (twin of case 01)                      |
-| `15-ndjson-records`                              | JSON array and line-delimited JSON (`ndjson`)     |
-| `16-inline-xbrl-inventory`                       | URI-bound DOM fact/resource/reference inventory   |
-| `17-xpath-string-and-regex`                      | XPath string/regex contract and `NaN` guard       |
-| `18-per-record-verdict-matrix`                   | Derive-only staging, ternary verdict, and profile |
-| `19-per-file-outcome-summary`                    | Per-file outcome summary and remainder rollups    |
-| `20-ordered-fallback-and-ancestor`               | Guarded fallback, ancestor, and sibling navigation|
-| `21-signed-sum-and-epsilon`                      | Signed XPath sums and epsilon reconciliation      |
-| `90-negative-malformed-xml`                      | XML parser failure                                |
-| `91-negative-missing-required`                   | Output schema required failure                    |
-| `92-negative-validation-fails`                   | Validation failure                                |
-| `93-negative-parameter-required-missing`         | Missing required declared parameter               |
-| `94-negative-schema-collision`                   | Parameter/field collision                         |
-| `95-negative-malformed-json`                     | JSON syntax error after a valid record            |
-| `96-negative-truncated-json`                     | JSON truncated after a valid record               |
-| `97-negative-ndjson-bad-line`                    | NDJSON bad line after a valid line                |
-| `98-negative-nan-numeric-field`                  | Unguarded XPath `NaN` numeric field failure       |
-| `99-negative-invalid-xpath-regex`                | Load-time invalid XPath regex rejection           |
+| Case                                             | Feature                                            |
+| ------------------------------------------------ | -------------------------------------------------- |
+| `01-basic-extraction`                            | XPath scalar extraction                            |
+| `02-multi-record-line-items`                     | Array `item_mapping`                               |
+| `03-summaries-with-remainder`                    | Summary components and remainder                   |
+| `04-validation-metadata-clean`                   | Validation metadata accumulations and validations  |
+| `05-validation-metadata-reconciliation`          | Validation metadata reconciliation                 |
+| `05b-validation-metadata-grouped-reconciliation` | Declarative reconciliation grouping                |
+| `06-derived-field-convenience-sums`              | Expression fields                                  |
+| `06b-derived-field-ternary`                      | Conditional expression fields                      |
+| `07-declared-parameters-injection`               | Declared parameters                                |
+| `08-polymorphic-line-items`                      | Polymorphic array mapping                          |
+| `09-predicate-match-selector`                    | Predicate match selectors                          |
+| `10-optional-fields`                             | Optional fields and boolean coercion               |
+| `14-json-basic-extraction`                       | JSON input (twin of case 01)                       |
+| `15-ndjson-records`                              | JSON array and line-delimited JSON (`ndjson`)      |
+| `16-inline-xbrl-inventory`                       | URI-bound DOM fact/resource/reference inventory    |
+| `17-xpath-string-and-regex`                      | XPath string/regex contract and `NaN` guard        |
+| `18-per-record-verdict-matrix`                   | Derive-only staging, ternary verdict, and profile  |
+| `19-per-file-outcome-summary`                    | Per-file outcome summary and remainder rollups     |
+| `20-ordered-fallback-and-ancestor`               | Guarded fallback, ancestor, and sibling navigation |
+| `21-signed-sum-and-epsilon`                      | Signed XPath sums and epsilon reconciliation       |
+| `90-negative-malformed-xml`                      | XML parser failure                                 |
+| `91-negative-missing-required`                   | Output schema required failure                     |
+| `92-negative-validation-fails`                   | Validation failure                                 |
+| `93-negative-parameter-required-missing`         | Missing required declared parameter                |
+| `94-negative-schema-collision`                   | Parameter/field collision                          |
+| `95-negative-malformed-json`                     | JSON syntax error after a valid record             |
+| `96-negative-truncated-json`                     | JSON truncated after a valid record                |
+| `97-negative-ndjson-bad-line`                    | NDJSON bad line after a valid line                 |
+| `98-negative-nan-numeric-field`                  | Unguarded XPath `NaN` numeric field failure        |
+| `99-negative-invalid-xpath-regex`                | Load-time invalid XPath regex rejection            |

@@ -82,7 +82,7 @@ func TestStandardKeyStepTable(t *testing.T) {
 	if start < 0 || end < start {
 		t.Fatal("standard lacks the key-steps block")
 	}
-	row := regexp.MustCompile("^\\| (`(.*)`|\\(empty key\\)) \\| `(.*)` \\|$")
+	row := regexp.MustCompile("^\\|\\s+(`(.*)`|\\(empty key\\))\\s+\\|\\s+`(.*)`\\s+\\|$")
 	rows := 0
 	for _, line := range strings.Split(text[start:end], "\n") {
 		m := row.FindStringSubmatch(line)

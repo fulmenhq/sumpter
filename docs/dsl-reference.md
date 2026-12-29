@@ -167,15 +167,15 @@ use it only when the recipe specifically wants to exclude present-but-empty valu
 
 From lowest to highest precedence:
 
-| Precedence | Operators                                | Associativity | Notes                                                      |
+| Precedence | Operators | Associativity | Notes |
 | ---------- | ---------------------------------------- | ------------- | ---------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------- |
-| 1          | `?:`                                     | Right         | Conditional expression; only the selected branch evaluates |
-| 2          | `                                        |               | `, `&&`                                                    | Left | Logical operators; both operands currently evaluate before the operator is applied |
-| 3          | `==`, `!=`, `>=`, `<=`, `>`, `<`         | Left          | Comparisons                                                |
-| 4          | `+`, `-`                                 | Left          | Numeric addition and subtraction                           |
-| 5          | `*`, `/`                                 | Left          | Numeric multiplication and division                        |
-| 6          | `!`                                      | Right         | Boolean negation                                           |
-| 7          | `(...)`, functions, constants, variables | N/A           | Grouping, function calls, atoms                            |
+| 1 | `?:` | Right | Conditional expression; only the selected branch evaluates |
+| 2 | `                                       |               |`, `&&` | Left | Logical operators; both operands currently evaluate before the operator is applied |
+| 3 | `==`, `!=`, `>=`, `<=`, `>`, `<` | Left | Comparisons |
+| 4 | `+`, `-` | Left | Numeric addition and subtraction |
+| 5 | `*`, `/` | Left | Numeric multiplication and division |
+| 6 | `!` | Right | Boolean negation |
+| 7 | `(...)`, functions, constants, variables | N/A | Grouping, function calls, atoms |
 
 Parentheses can override grouping:
 

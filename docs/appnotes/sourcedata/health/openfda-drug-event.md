@@ -18,22 +18,27 @@ caveats of the data. No openFDA data ships with the repo.
 
 ## Source
 
-| Item | Value |
-| --- | --- |
-| Publisher | U.S. Food and Drug Administration, openFDA |
-| Download index | `https://api.fda.gov/download.json` |
-| Partition URL pattern | `https://download.open.fda.gov/drug/event/<YYYYqN>/drug-event-NNNN-of-NNNN.json.zip` |
-| Update cadence | Periodic; the download index carries `export_date` per dataset |
-| Format | One JSON document per partition, zip-compressed |
-| Terms | `https://open.fda.gov/terms/`, license `https://open.fda.gov/license/` |
-| Documentation reviewed | 2026-09-29 |
+| Item                   | Value                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| Publisher              | U.S. Food and Drug Administration, openFDA                                           |
+| Download index         | `https://api.fda.gov/download.json`                                                  |
+| Partition URL pattern  | `https://download.open.fda.gov/drug/event/<YYYYqN>/drug-event-NNNN-of-NNNN.json.zip` |
+| Update cadence         | Periodic; the download index carries `export_date` per dataset                       |
+| Format                 | One JSON document per partition, zip-compressed                                      |
+| Terms                  | `https://open.fda.gov/terms/`, license `https://open.fda.gov/license/`               |
+| Documentation reviewed | 2026-09-29                                                                           |
 
 The download index lists every partition of every dataset with its URL, size
 and record count. A drug event partition is one JSON document:
 
 ```json
 {
-  "meta": { "disclaimer": "...", "terms": "...", "license": "...", "last_updated": "YYYY-MM-DD" },
+  "meta": {
+    "disclaimer": "...",
+    "terms": "...",
+    "license": "...",
+    "last_updated": "YYYY-MM-DD"
+  },
   "results": [
     {
       "safetyreportid": "...",
@@ -71,11 +76,11 @@ Coded values are kept as strings, as published.
 
 ## Routes
 
-| Route | Eligible | Notes |
-| --- | --- | --- |
-| Whole document | Yes | Default below the large-file threshold; holds the document in memory |
-| Record by record | Yes | Used above the large-file threshold; the signature is record-scoped |
-| Record index | Yes | Index selector `results`; parallel workers |
+| Route            | Eligible | Notes                                                                |
+| ---------------- | -------- | -------------------------------------------------------------------- |
+| Whole document   | Yes      | Default below the large-file threshold; holds the document in memory |
+| Record by record | Yes      | Used above the large-file threshold; the signature is record-scoped  |
+| Record index     | Yes      | Index selector `results`; parallel workers                           |
 
 Decompressed partitions can be well above the large-file threshold. Prefer
 the record-by-record or record-index route for them rather than

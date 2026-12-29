@@ -15,11 +15,11 @@ against that table in CI.
 
 ## Declaring the input format
 
-| Where | Field | Values |
-| --- | --- | --- |
-| Recipe manifest | `defaults.input.format` | `xml` (default), `json`, `ndjson` |
-| File signature | `format_type` | `xml` (default), `json`, `ndjson`; `protobuf` is reserved and rejected |
-| File signature | `match_scope` | `document` (default), `record`; see [Signature scope](#signature-scope) |
+| Where           | Field                   | Values                                                                  |
+| --------------- | ----------------------- | ----------------------------------------------------------------------- |
+| Recipe manifest | `defaults.input.format` | `xml` (default), `json`, `ndjson`                                       |
+| File signature  | `format_type`           | `xml` (default), `json`, `ndjson`; `protobuf` is reserved and rejected  |
+| File signature  | `match_scope`           | `document` (default), `record`; see [Signature scope](#signature-scope) |
 
 - In a recipe, `defaults.input.format` decides the format, and the signature's
   `format_type` must declare the same value. An omitted `format_type` means
@@ -34,25 +34,25 @@ against that table in CI.
 
 `json` and `ndjson` mean different things for input and output:
 
-| Setting | `json` | `ndjson` |
-| --- | --- | --- |
-| `defaults.input.format` | one JSON document per file | one JSON object per line; each line is one record |
-| `defaults.output.format` | newline-delimited JSON records | the same writer as `json` |
+| Setting                  | `json`                         | `ndjson`                                          |
+| ------------------------ | ------------------------------ | ------------------------------------------------- |
+| `defaults.input.format`  | one JSON document per file     | one JSON object per line; each line is one record |
+| `defaults.output.format` | newline-delimited JSON records | the same writer as `json`                         |
 
 ## Tree shape
 
 The tree has a document node, element nodes, and text nodes. It has no
 attribute or namespace nodes.
 
-| JSON | Node model |
-| --- | --- |
-| top-level object | its members are the document node's element children; there is no synthetic root, so `/WidgetCoData` matches `{"WidgetCoData": {...}}` as it matches `<WidgetCoData>` |
-| top-level array | each item is an element named `item` directly under the document node; select them with `/item` |
-| member `"k": v` | an element whose local name is `k`, verbatim |
-| member whose value is an array | one element named `k` per item, as repeated siblings in source order (`"tags": ["a","b"]` ≡ `<tags>a</tags><tags>b</tags>`); an empty array yields no element |
-| array item that is itself an array | an element with the same name, whose children are the inner items (`"m": [[1,2],[3]]` gives two `m` elements holding three `m` elements) |
-| member whose value is an object | element `k` whose children are the object's members |
-| scalar value | the element has one text-node child carrying the string-value below |
+| JSON                               | Node model                                                                                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| top-level object                   | its members are the document node's element children; there is no synthetic root, so `/WidgetCoData` matches `{"WidgetCoData": {...}}` as it matches `<WidgetCoData>` |
+| top-level array                    | each item is an element named `item` directly under the document node; select them with `/item`                                                                       |
+| member `"k": v`                    | an element whose local name is `k`, verbatim                                                                                                                          |
+| member whose value is an array     | one element named `k` per item, as repeated siblings in source order (`"tags": ["a","b"]` ≡ `<tags>a</tags><tags>b</tags>`); an empty array yields no element         |
+| array item that is itself an array | an element with the same name, whose children are the inner items (`"m": [[1,2],[3]]` gives two `m` elements holding three `m` elements)                              |
+| member whose value is an object    | element `k` whose children are the object's members                                                                                                                   |
+| scalar value                       | the element has one text-node child carrying the string-value below                                                                                                   |
 
 ## Encoding
 
@@ -62,12 +62,12 @@ mark included. Any other encoding is refused.
 
 ## Scalars
 
-| JSON value | String-value | Scalar kind |
-| --- | --- | --- |
-| string | the string | string |
-| number | the source lexeme, byte for byte (`1.0`, `1e3`, `2.50`, `9007199254740993`) | number |
-| `true` / `false` | `true` / `false` | bool |
-| `null` | empty, with no text child | null |
+| JSON value       | String-value                                                                | Scalar kind |
+| ---------------- | --------------------------------------------------------------------------- | ----------- |
+| string           | the string                                                                  | string      |
+| number           | the source lexeme, byte for byte (`1.0`, `1e3`, `2.50`, `9007199254740993`) | number      |
+| `true` / `false` | `true` / `false`                                                            | bool        |
+| `null`           | empty, with no text child                                                   | null        |
 
 Numbers are never converted to floating point while parsing. A field mapping's
 `type` converts the text exactly as it does for XML.
@@ -114,18 +114,20 @@ without `"` is quoted with `"`, and a key with both is built with `concat()`.
 `inspect --generate-config` builds its selectors this way.
 
 <!-- key-steps:begin -->
-| Key | Step |
-| --- | --- |
-| `first name` | `*[local-name()='first name']` |
-| `123` | `*[local-name()='123']` |
-| `$ref` | `*[local-name()='$ref']` |
-| `@id` | `*[local-name()='@id']` |
-| `a:b` | `*[local-name()='a:b']` |
-| `a\b` | `*[local-name()='a\b']` |
-| (empty key) | `*[local-name()='']` |
-| `it's` | `*[local-name()="it's"]` |
-| `say "hi"` | `*[local-name()='say "hi"']` |
-| `both'and"` | `*[local-name()=concat('both',"'",'and"')]` |
+
+| Key          | Step                                        |
+| ------------ | ------------------------------------------- |
+| `first name` | `*[local-name()='first name']`              |
+| `123`        | `*[local-name()='123']`                     |
+| `$ref`       | `*[local-name()='$ref']`                    |
+| `@id`        | `*[local-name()='@id']`                     |
+| `a:b`        | `*[local-name()='a:b']`                     |
+| `a\b`        | `*[local-name()='a\b']`                     |
+| (empty key)  | `*[local-name()='']`                        |
+| `it's`       | `*[local-name()="it's"]`                    |
+| `say "hi"`   | `*[local-name()='say "hi"']`                |
+| `both'and"`  | `*[local-name()=concat('both',"'",'and"')]` |
+
 <!-- key-steps:end -->
 
 A plain step `a:b` selects nothing: XPath reads `a` as a namespace prefix.
@@ -146,18 +148,18 @@ When an input has more than one fault, the first fault in byte order is
 reported, whether the input is extracted or inspected. Every byte is checked,
 including bytes after a complete top-level value.
 
-| Condition | When | Error names |
-| --- | --- | --- |
-| input not UTF-8 (a UTF-16 or UTF-32 byte order mark, or UTF-16 text without one) | parse | "JSON input must be UTF-8" |
-| invalid UTF-8 | parse | the byte offset of the first invalid byte |
-| duplicate key in one object | parse | the key and the byte offset of its opening quote; a key longer than 64 bytes is shown as its first 64 bytes or fewer, cut on a character boundary, followed by `…(N bytes)` with its length in bytes |
-| nesting deeper than 1024 | parse | the limit |
-| data after the top-level value | parse | the offset |
-| input ends inside an open object or array | parse | — |
-| top-level scalar | parse | — |
-| attribute axis (`@k`, `attribute::`) in any recipe XPath | load | the expression; "JSON has no attributes: use k instead of @k" |
-| namespace axis, prefixed name, or a `namespaces` map | load | the expression or map |
-| `polymorphic_mapping` by `element_type` that matches no item while items exist | extraction | the wrapper idiom |
+| Condition                                                                        | When       | Error names                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| input not UTF-8 (a UTF-16 or UTF-32 byte order mark, or UTF-16 text without one) | parse      | "JSON input must be UTF-8"                                                                                                                                                                           |
+| invalid UTF-8                                                                    | parse      | the byte offset of the first invalid byte                                                                                                                                                            |
+| duplicate key in one object                                                      | parse      | the key and the byte offset of its opening quote; a key longer than 64 bytes is shown as its first 64 bytes or fewer, cut on a character boundary, followed by `…(N bytes)` with its length in bytes |
+| nesting deeper than 1024                                                         | parse      | the limit                                                                                                                                                                                            |
+| data after the top-level value                                                   | parse      | the offset                                                                                                                                                                                           |
+| input ends inside an open object or array                                        | parse      | —                                                                                                                                                                                                    |
+| top-level scalar                                                                 | parse      | —                                                                                                                                                                                                    |
+| attribute axis (`@k`, `attribute::`) in any recipe XPath                         | load       | the expression; "JSON has no attributes: use k instead of @k"                                                                                                                                        |
+| namespace axis, prefixed name, or a `namespaces` map                             | load       | the expression or map                                                                                                                                                                                |
+| `polymorphic_mapping` by `element_type` that matches no item while items exist   | extraction | the wrapper idiom                                                                                                                                                                                    |
 
 ## Polymorphic arrays: the wrapper idiom
 
@@ -166,7 +168,9 @@ cannot tell bare items apart. Wrap each item in an object keyed by its element
 type:
 
 ```json
-{"Events": [{"OrderLine": {"sku": "A"}}, {"ReturnLine": {"sku": "R"}}]}
+{
+  "Events": [{ "OrderLine": { "sku": "A" } }, { "ReturnLine": { "sku": "R" } }]
+}
 ```
 
 The wrapper key is the element name the mapping matches. A bare array under an
@@ -265,20 +269,22 @@ signature, and it takes only the outermost of nested same-name elements.
 Each row is a `(fixture, expression)` pair from `conformance.json`.
 
 <!-- conformance:begin -->
-| Fixture | Expression | Result |
-| --- | --- | --- |
-| widget.json | `/WidgetCoData` | the root member |
-| widget.json | `count(//Record)` | `2` |
-| widget.json | `count(//empty)` | `0` |
-| widget.json | `/WidgetCoData/Customer/text()` | `Acme Corp` |
-| widget.json | `/WidgetCoData/*[local-name()='first name']` | `Ada` |
-| widget.json | `count(//@*)` | `0` |
-| widget.json | `count(//missing/text())` | `0` |
-| toplevel-array.json | `/item` | three `item` elements |
-| order.json | `/*[1]` | `z` |
-| numbers.json | `/n/big` | `9007199254740993` |
-| numbers.json | `/n/exp` | `1e3` |
-| numbers.json | `/n/dec` | `2.50` |
-| nested-array.json | `count(//m)` | `5` |
-| concat.json | `string(/o/b)` | `y12` |
+
+| Fixture             | Expression                                   | Result                |
+| ------------------- | -------------------------------------------- | --------------------- |
+| widget.json         | `/WidgetCoData`                              | the root member       |
+| widget.json         | `count(//Record)`                            | `2`                   |
+| widget.json         | `count(//empty)`                             | `0`                   |
+| widget.json         | `/WidgetCoData/Customer/text()`              | `Acme Corp`           |
+| widget.json         | `/WidgetCoData/*[local-name()='first name']` | `Ada`                 |
+| widget.json         | `count(//@*)`                                | `0`                   |
+| widget.json         | `count(//missing/text())`                    | `0`                   |
+| toplevel-array.json | `/item`                                      | three `item` elements |
+| order.json          | `/*[1]`                                      | `z`                   |
+| numbers.json        | `/n/big`                                     | `9007199254740993`    |
+| numbers.json        | `/n/exp`                                     | `1e3`                 |
+| numbers.json        | `/n/dec`                                     | `2.50`                |
+| nested-array.json   | `count(//m)`                                 | `5`                   |
+| concat.json         | `string(/o/b)`                               | `y12`                 |
+
 <!-- conformance:end -->

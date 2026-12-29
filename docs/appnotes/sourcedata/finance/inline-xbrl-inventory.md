@@ -10,11 +10,11 @@ or reconstruct rendered content.
 The [synthetic worked example](../../../../examples/cases/16-inline-xbrl-inventory/README.md)
 contains three copyable recipe manifests:
 
-| Manifest in `examples/cases/16-inline-xbrl-inventory/recipe/` | Inventory |
-| --- | --- |
-| `recipe.yaml` | Every URI-matched `nonFraction`, `nonNumeric` and `fraction`, including hidden/nested facts; identity, lexical attributes, text and fraction component text |
-| `resources.yaml` | Contexts and units with identifier/period/dimension/measure projections; continuation and footnote resources |
-| `references.yaml` | Inline reference containers and relationships, plus schema/role/arcrole references |
+| Manifest in `examples/cases/16-inline-xbrl-inventory/recipe/` | Inventory                                                                                                                                                   |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipe.yaml`                                                 | Every URI-matched `nonFraction`, `nonNumeric` and `fraction`, including hidden/nested facts; identity, lexical attributes, text and fraction component text |
+| `resources.yaml`                                              | Contexts and units with identifier/period/dimension/measure projections; continuation and footnote resources                                                |
+| `references.yaml`                                             | Inline reference containers and relationships, plus schema/role/arcrole references                                                                          |
 
 The recipes bind the 2008/2013 inline-XBRL, XBRL instance, dimensions and
 linkbase namespaces by their exact URIs. Source prefixes may differ or be

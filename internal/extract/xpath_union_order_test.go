@@ -384,12 +384,11 @@ func TestXPathUnionRecordMatchSelectorDocumentOrder(t *testing.T) {
 	})
 }
 
-// TestXPathUnionReverseAxisSingleOperandCaveat pins the documented engine
-// caveat on the vendored antchfx/xpath v1.3.8 + #178 implementation: a union
-// sorts into forward document order when both operands contribute at least one
-// distinct node, whereas a union where only a reverse-axis operand contributes
-// distinct nodes retains that reverse-axis evaluation order.
-func TestXPathUnionReverseAxisSingleOperandCaveat(t *testing.T) {
+// TestXPathUnionReverseAxisDocumentOrder verifies that under antchfx/xpath
+// v1.4.1+, union expressions involving reverse axes return deduplicated nodes
+// in forward document order even when one operand is empty or contributes only
+// duplicates of the reverse-axis operand.
+func TestXPathUnionReverseAxisDocumentOrder(t *testing.T) {
 	const xmlFixture = `<Ledger><Record><Alpha>A1</Alpha><Beta>B1</Beta><Gamma>G1</Gamma></Record></Ledger>`
 	doc, err := parseXMLDoc(strings.NewReader(xmlFixture))
 	if err != nil {
@@ -406,24 +405,24 @@ func TestXPathUnionReverseAxisSingleOperandCaveat(t *testing.T) {
 		want []string
 	}{
 		{
-			name: "reverse-axis-with-empty-right-retains-reverse-order",
+			name: "reverse-axis-with-empty-right-sorts-into-document-order",
 			expr: "preceding-sibling::* | Missing",
-			want: []string{"B1", "A1"},
+			want: []string{"A1", "B1"},
 		},
 		{
-			name: "empty-left-with-reverse-axis-right-retains-reverse-order",
+			name: "empty-left-with-reverse-axis-right-sorts-into-document-order",
 			expr: "Missing | preceding-sibling::*",
-			want: []string{"B1", "A1"},
+			want: []string{"A1", "B1"},
 		},
 		{
-			name: "reverse-axis-with-duplicate-only-right-retains-reverse-order",
+			name: "reverse-axis-with-duplicate-only-right-sorts-into-document-order",
 			expr: "preceding-sibling::* | ../Alpha",
-			want: []string{"B1", "A1"},
+			want: []string{"A1", "B1"},
 		},
 		{
-			name: "reverse-axis-first-with-empty-right-selects-nearest-sibling",
+			name: "reverse-axis-first-with-empty-right-selects-first-in-document-order",
 			expr: "(preceding-sibling::* | Missing)[1]",
-			want: []string{"B1"},
+			want: []string{"A1"},
 		},
 		{
 			name: "reverse-axis-with-distinct-right-sorts-into-document-order",

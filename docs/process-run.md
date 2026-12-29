@@ -30,12 +30,12 @@ reference-only links to published data-artifact descriptors (see
 
 ## Enabling
 
-| Control | Effect |
-| --- | --- |
-| `--process-run` | Enable card + stream; runtime dir from env/platform default |
-| `--process-run-runtime-dir <path>` | Override runtime root (implies process-run) |
-| `SUMPTER_PROCESS_RUN_RUNTIME_DIR` | Env override when the flag is empty |
-| `--process-run-events <path>` | Explicit stream path; alone enables stream-only (no card) |
+| Control                            | Effect                                                      |
+| ---------------------------------- | ----------------------------------------------------------- |
+| `--process-run`                    | Enable card + stream; runtime dir from env/platform default |
+| `--process-run-runtime-dir <path>` | Override runtime root (implies process-run)                 |
+| `SUMPTER_PROCESS_RUN_RUNTIME_DIR`  | Env override when the flag is empty                         |
+| `--process-run-events <path>`      | Explicit stream path; alone enables stream-only (no card)   |
 
 Runtime directory resolution order:
 
@@ -90,12 +90,12 @@ but it is not the mutual-exclusion authority.
 
 The terminal event is **authoritative** for run outcome:
 
-| Terminal event | Meaning |
-| --- | --- |
-| `completed` | Run finished successfully |
-| `failed` with `reason=run_error` | Hard failure |
-| `failed` with `reason=partial` | Continue-on-error partial outcome |
-| `canceled` | Context cancellation (for example SIGINT/SIGTERM) |
+| Terminal event                   | Meaning                                           |
+| -------------------------------- | ------------------------------------------------- |
+| `completed`                      | Run finished successfully                         |
+| `failed` with `reason=run_error` | Hard failure                                      |
+| `failed` with `reason=partial`   | Continue-on-error partial outcome                 |
+| `canceled`                       | Context cancellation (for example SIGINT/SIGTERM) |
 
 Progress counters (`data.done` / `data.total`) count **settled** inputs, not
 necessarily successful ones. After a hard failure, `done` may equal `total`
@@ -113,11 +113,11 @@ enabled, the sole terminal event may carry `data.artifacts[]` after each
 referenced descriptor has been **successfully published**. Each entry uses the
 process-run/v0 `artifactRef` shape:
 
-| Field | Value |
-| --- | --- |
-| `artifact_id` | Exact `artifact_id` from the published descriptor (`urn:uuid:…`) |
-| `lifecycle` | Exact descriptor lifecycle (never re-derived from the process terminal) |
-| `descriptor` | Portable non-locator ref: `<artifact_id>#descriptor` |
+| Field         | Value                                                                   |
+| ------------- | ----------------------------------------------------------------------- |
+| `artifact_id` | Exact `artifact_id` from the published descriptor (`urn:uuid:…`)        |
+| `lifecycle`   | Exact descriptor lifecycle (never re-derived from the process terminal) |
+| `descriptor`  | Portable non-locator ref: `<artifact_id>#descriptor`                    |
 
 Rules:
 
@@ -138,9 +138,9 @@ They are operator telemetry surfaces, not portable replay inputs.
 
 ## Where to go next
 
-| Need | Document |
-| --- | --- |
-| Multi-recipe extract-multi workflow | [Extract Workflow](extract-workflow.md#run-multiple-recipes-in-one-pass-extract-multi) |
-| Portable extract output (`data-artifact/v0`) | [Data-Artifact Producer Profile](data-artifact-producer-profile.md) |
-| Product overview | [Sumpter Overview](sumpter_overview.md) |
-| Release narrative for this surface | [v0.3.1 release notes](releases/v0.3.1.md) |
+| Need                                         | Document                                                                               |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Multi-recipe extract-multi workflow          | [Extract Workflow](extract-workflow.md#run-multiple-recipes-in-one-pass-extract-multi) |
+| Portable extract output (`data-artifact/v0`) | [Data-Artifact Producer Profile](data-artifact-producer-profile.md)                    |
+| Product overview                             | [Sumpter Overview](sumpter_overview.md)                                                |
+| Release narrative for this surface           | [v0.3.1 release notes](releases/v0.3.1.md)                                             |
