@@ -175,19 +175,19 @@ source, the routes the recipe supports, bounded reproduction steps and
 caveats. No source data ships with the repo; the recipes are tested against
 small synthetic documents shaped like each source.
 
-| Source | Record | Routes | Application note |
-| --- | --- | --- | --- |
-| USGS earthquake GeoJSON feeds | one `features` item | whole document, record by record, record index | [USGS Earthquake GeoJSON Feeds](../appnotes/sourcedata/science/usgs-geojson.md) |
-| SEC EDGAR companyfacts | one USD fact | whole document | [SEC EDGAR JSON APIs](../appnotes/sourcedata/finance/sec-edgar-json.md) |
-| SEC EDGAR submissions | one company | whole document | [SEC EDGAR JSON APIs](../appnotes/sourcedata/finance/sec-edgar-json.md) |
-| openFDA drug adverse events | one `results` item | whole document, record by record, record index | [openFDA Drug Adverse Event Exports](../appnotes/sourcedata/health/openfda-drug-event.md) |
+| Source                        | Record              | Routes                                         | Application note                                                                          |
+| ----------------------------- | ------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| USGS earthquake GeoJSON feeds | one `features` item | whole document, record by record, record index | [USGS Earthquake GeoJSON Feeds](../appnotes/sourcedata/science/usgs-geojson.md)           |
+| SEC EDGAR companyfacts        | one USD fact        | whole document                                 | [SEC EDGAR JSON APIs](../appnotes/sourcedata/finance/sec-edgar-json.md)                   |
+| SEC EDGAR submissions         | one company         | whole document                                 | [SEC EDGAR JSON APIs](../appnotes/sourcedata/finance/sec-edgar-json.md)                   |
+| openFDA drug adverse events   | one `results` item  | whole document, record by record, record index | [openFDA Drug Adverse Event Exports](../appnotes/sourcedata/health/openfda-drug-event.md) |
 
 ## Namespace-portable recipes
 
 Several formats above are multi-namespace: XBRL mixes the `xs:` and `link:`
 vocabularies, QuakeML carries the ANSS catalog extension namespace, and CAP
 alerts nest under an Atom feed. XPath selectors that lean on a document's
-*literal* prefixes are tied to one serialization — a document that uses
+_literal_ prefixes are tied to one serialization — a document that uses
 different prefixes, or a default namespace, can silently under-match.
 
 Sumpter's opt-in `namespaces:` map binds XPath prefixes to namespace **URIs**

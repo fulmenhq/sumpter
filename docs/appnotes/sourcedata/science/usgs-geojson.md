@@ -14,16 +14,16 @@ how it differs from the QuakeML recipe. No feed data ships with the repo.
 
 ## Source
 
-| Item | Value |
-| --- | --- |
-| Publisher | U.S. Geological Survey, Earthquake Hazards Program |
-| Feed URL pattern | `https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/<level>_<period>.geojson` |
-| `<level>` | `significant`, `4.5`, `2.5`, `1.0`, `all` |
-| `<period>` | `hour`, `day`, `week`, `month` |
-| Update cadence | Every minute |
-| Format | GeoJSON (RFC 7946) `FeatureCollection` |
-| Terms | USGS information products are in the U.S. public domain |
-| Documentation reviewed | 2026-09-29 |
+| Item                   | Value                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| Publisher              | U.S. Geological Survey, Earthquake Hazards Program                                   |
+| Feed URL pattern       | `https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/<level>_<period>.geojson` |
+| `<level>`              | `significant`, `4.5`, `2.5`, `1.0`, `all`                                            |
+| `<period>`             | `hour`, `day`, `week`, `month`                                                       |
+| Update cadence         | Every minute                                                                         |
+| Format                 | GeoJSON (RFC 7946) `FeatureCollection`                                               |
+| Terms                  | USGS information products are in the U.S. public domain                              |
+| Documentation reviewed | 2026-09-29                                                                           |
 
 Each feed is one JSON document:
 
@@ -34,7 +34,14 @@ Each feed is one JSON document:
   "features": [
     {
       "type": "Feature",
-      "properties": { "mag": 0.0, "place": "...", "time": 0, "status": "...", "tsunami": 0, "magType": "..." },
+      "properties": {
+        "mag": 0.0,
+        "place": "...",
+        "time": 0,
+        "status": "...",
+        "tsunami": 0,
+        "magType": "..."
+      },
       "geometry": { "type": "Point", "coordinates": [0.0, 0.0, 0.0] },
       "id": "..."
     }
@@ -62,11 +69,11 @@ Coordinates are read by position (`geometry/coordinates[1]` is longitude).
 
 ## Routes
 
-| Route | Eligible | Notes |
-| --- | --- | --- |
-| Whole document | Yes | Default below the large-file threshold |
-| Record by record | Yes | Used above the large-file threshold; the signature is record-scoped |
-| Record index | Yes | Index selector `features` |
+| Route            | Eligible | Notes                                                               |
+| ---------------- | -------- | ------------------------------------------------------------------- |
+| Whole document   | Yes      | Default below the large-file threshold                              |
+| Record by record | Yes      | Used above the large-file threshold; the signature is record-scoped |
+| Record index     | Yes      | Index selector `features`                                           |
 
 ## Reproduction
 
@@ -108,14 +115,14 @@ The [QuakeML recipe](../../../user-guide/public-data-examples.md#usgs-quakeml-se
 reads the FDSN `event` service. The two formats carry overlapping but not
 identical content.
 
-| Aspect | GeoJSON feed | QuakeML |
-| --- | --- | --- |
-| Record | `features` item | `event` element |
-| Location | positional `coordinates` array | named `latitude`/`longitude`/`depth` with uncertainties |
-| Depth unit | km | m |
-| Time | epoch milliseconds | ISO 8601 string |
-| Namespaces | none | QuakeML plus the ANSS catalog extension |
-| Selection | fixed summary windows | query parameters |
+| Aspect     | GeoJSON feed                   | QuakeML                                                 |
+| ---------- | ------------------------------ | ------------------------------------------------------- |
+| Record     | `features` item                | `event` element                                         |
+| Location   | positional `coordinates` array | named `latitude`/`longitude`/`depth` with uncertainties |
+| Depth unit | km                             | m                                                       |
+| Time       | epoch milliseconds             | ISO 8601 string                                         |
+| Namespaces | none                           | QuakeML plus the ANSS catalog extension                 |
+| Selection  | fixed summary windows          | query parameters                                        |
 
 This note makes no row-parity claim between the two sources for the same
 window: they are separate products with separate update timing.

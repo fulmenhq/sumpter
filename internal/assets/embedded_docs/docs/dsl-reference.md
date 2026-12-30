@@ -167,15 +167,15 @@ use it only when the recipe specifically wants to exclude present-but-empty valu
 
 From lowest to highest precedence:
 
-| Precedence | Operators                                | Associativity | Notes                                                      |
-| ---------- | ---------------------------------------- | ------------- | ---------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------- |
-| 1          | `?:`                                     | Right         | Conditional expression; only the selected branch evaluates |
-| 2          | `                                        |               | `, `&&`                                                    | Left | Logical operators; both operands currently evaluate before the operator is applied |
-| 3          | `==`, `!=`, `>=`, `<=`, `>`, `<`         | Left          | Comparisons                                                |
-| 4          | `+`, `-`                                 | Left          | Numeric addition and subtraction                           |
-| 5          | `*`, `/`                                 | Left          | Numeric multiplication and division                        |
-| 6          | `!`                                      | Right         | Boolean negation                                           |
-| 7          | `(...)`, functions, constants, variables | N/A           | Grouping, function calls, atoms                            |
+| Precedence | Operators                                | Associativity | Notes                                                                              |
+| ---------- | ---------------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
+| 1          | `?:`                                     | Right         | Conditional expression; only the selected branch evaluates                         |
+| 2          | `\|\|`, `&&`                             | Left          | Logical operators; both operands currently evaluate before the operator is applied |
+| 3          | `==`, `!=`, `>=`, `<=`, `>`, `<`         | Left          | Comparisons                                                                        |
+| 4          | `+`, `-`                                 | Left          | Numeric addition and subtraction                                                   |
+| 5          | `*`, `/`                                 | Left          | Numeric multiplication and division                                                |
+| 6          | `!`                                      | Right         | Boolean negation                                                                   |
+| 7          | `(...)`, functions, constants, variables | N/A           | Grouping, function calls, atoms                                                    |
 
 Parentheses can override grouping:
 
@@ -298,8 +298,8 @@ and `boolean`).
   and nested `item_mapping` / `polymorphic_mapping` fields (which do not evaluate
   Sumpter DSL expressions).
 - Use **Sumpter DSL `expression` functions** on top-level scalar fields when you
-  need `upper(...)` (not supported in the pinned XPath engine), rune-aware
-  Unicode codepoint length (`string_length`) or visual masking (`mask_tail`,
+  need `upper(...)` (not supported in the pinned XPath engine), nil-safe
+  `string_length` over derived or optional fields, visual masking (`mask_tail`,
   `mask_middle`), parameter-backed set tests (`starts_with_any`, `value_in`),
   external reference tables (`in_reference`, `lookup_reference`), or ternary
   (`? :`) defaulting (including the two-step guard against XPath `number()`

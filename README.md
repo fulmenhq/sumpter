@@ -2,7 +2,7 @@
 
 **Recipe-driven extraction from XML, JSON, and NDJSON, with route-specific streaming and indexed processing.**
 
-[![Go Version](https://img.shields.io/badge/go-1.26.10%2B-blue)](https://go.dev/doc/install)
+[![Go Version](https://img.shields.io/badge/go-1.26.12%2B-blue)](https://go.dev/doc/install)
 [![CI Status](https://github.com/fulmenhq/sumpter/actions/workflows/ci.yml/badge.svg)](https://github.com/fulmenhq/sumpter/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
 [![Docker Pulls](https://img.shields.io/docker/pulls/sumpterhq/sumpter)](https://hub.docker.com/r/sumpterhq/sumpter)
@@ -132,15 +132,13 @@ Every release publishes raw binaries for five OS/arch targets — each with `SHA
 | macOS   | —                           | `sumpter-darwin-arm64`      |
 | Windows | `sumpter-windows-amd64.exe` | `sumpter-windows-arm64.exe` |
 
-Download the binary for your platform, verify it against the published checksums, and put it on your `PATH`. Or build from a source checkout (`go install github.com/fulmenhq/sumpter/cmd/sumpter@<version>` is not supported while `go.mod` carries `replace` or `exclude` directives):
+Download the binary for your platform, verify it against the published checksums, and put it on your `PATH`. Or install the latest tagged version with Go:
 
 ```bash
-git clone https://github.com/fulmenhq/sumpter.git
-cd sumpter
-make build
+go install github.com/fulmenhq/sumpter/cmd/sumpter@latest
 ```
 
-Intel Macs: build from source (`git clone` + `make build` produces a native `darwin-amd64` binary in `dist/sumpter`). The `darwin-amd64` prebuilt and the Homebrew formula were retired/scoped to arm64 in v0.1.10. The prebuilt binaries are CGO-free (the seekable-zstd compressed-index path needs a source build with `CGO_ENABLED=1 -tags seekablezstd`).
+Intel Macs: build from source — `go install github.com/fulmenhq/sumpter/cmd/sumpter@latest` (or `make build`) produces a native `darwin-amd64` binary. The `darwin-amd64` prebuilt and the Homebrew formula were retired/scoped to arm64 in v0.1.10. The prebuilt binaries are CGO-free (the seekable-zstd compressed-index path needs a source build with `CGO_ENABLED=1 -tags seekablezstd`).
 
 **Requirements**
 

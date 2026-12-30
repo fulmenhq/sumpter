@@ -8,10 +8,10 @@ Every reference resolves inside the bundle; nothing is fetched from a network.
 
 Two identifiers do different jobs:
 
-| Identifier | Form | Example |
-| --- | --- | --- |
-| Capability token (in `contract.json`, one per family major) | `contract: sumpter.<family>/v<major>` | `contract: sumpter.index/v0` |
-| Resource `$id` (in every schema file) | `contract://sumpter.<family>/v<version>/<file>` | `contract://sumpter.index/v0.1.2/record-index.schema.json` |
+| Identifier                                                  | Form                                            | Example                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| Capability token (in `contract.json`, one per family major) | `contract: sumpter.<family>/v<major>`           | `contract: sumpter.index/v0`                               |
+| Resource `$id` (in every schema file)                       | `contract://sumpter.<family>/v<version>/<file>` | `contract://sumpter.index/v0.1.2/record-index.schema.json` |
 
 Resource id rules:
 
@@ -58,12 +58,12 @@ same grammar in both.
 For a schema in `recipes/v0.1.0/` whose manifest lists
 `../../extract/v0.1.0/file-signature-schema.yaml` as a companion:
 
-| `$ref` | Resolves to | Result |
-| --- | --- | --- |
-| `applicability.schema.yaml` | `contract://sumpter.recipes/v0.1.0/applicability.schema.yaml` | passes: same family and version |
-| `../../extract/v0.1.0/file-signature-schema.yaml` | `contract://sumpter.recipes/extract/v0.1.0/file-signature-schema.yaml` | fails: a relative reference cannot leave its family |
-| `contract://sumpter.extract/v0.1.0/file-signature-schema.yaml` | itself | passes: absolute id of a declared companion |
-| `contract://sumpter.extract/v0.1.0/failures.schema.json` | itself | fails: another family and not a declared companion |
+| `$ref`                                                         | Resolves to                                                            | Result                                              |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------- |
+| `applicability.schema.yaml`                                    | `contract://sumpter.recipes/v0.1.0/applicability.schema.yaml`          | passes: same family and version                     |
+| `../../extract/v0.1.0/file-signature-schema.yaml`              | `contract://sumpter.recipes/extract/v0.1.0/file-signature-schema.yaml` | fails: a relative reference cannot leave its family |
+| `contract://sumpter.extract/v0.1.0/file-signature-schema.yaml` | itself                                                                 | passes: absolute id of a declared companion         |
+| `contract://sumpter.extract/v0.1.0/failures.schema.json`       | itself                                                                 | fails: another family and not a declared companion  |
 
 ## Manifests
 
@@ -97,17 +97,17 @@ manifest grammar; `kinds` and `companions` are additional fields.
 
 Entry schemas:
 
-| Family | Entry schema |
-| --- | --- |
-| `config` | `sumpter-config.schema.json` |
-| `dialects` | `dialect-registry.schema.yaml` |
-| `envinfo` | `complete.schema.json` |
-| `extract` | `extract-record-envelope.schema.json` |
-| `index` | `record-index.schema.json` |
-| `inspect` | `inspect-report.schema.yaml` |
-| `provenance` | `v1.json` |
-| `recipes` | `recipe.schema.yaml` |
-| `retrieve` | `retrieve-config.schema.yaml` |
+| Family       | Entry schema                          |
+| ------------ | ------------------------------------- |
+| `config`     | `sumpter-config.schema.json`          |
+| `dialects`   | `dialect-registry.schema.yaml`        |
+| `envinfo`    | `complete.schema.json`                |
+| `extract`    | `extract-record-envelope.schema.json` |
+| `index`      | `record-index.schema.json`            |
+| `inspect`    | `inspect-report.schema.yaml`          |
+| `provenance` | `v1.json`                             |
+| `recipes`    | `recipe.schema.yaml`                  |
+| `retrieve`   | `retrieve-config.schema.yaml`         |
 
 ## Catalog
 
@@ -142,7 +142,9 @@ addFormats(ajv);
 for (const resource of catalog.resources) {
   ajv.addSchema(readSchemaFile(resource.path)); // parsed schemas/<path>; its $id equals resource.id
 }
-const validate = ajv.getSchema("contract://sumpter.envinfo/v0.1.0/complete.schema.json");
+const validate = ajv.getSchema(
+  "contract://sumpter.envinfo/v0.1.0/complete.schema.json",
+);
 ```
 
 CI runs this against the envinfo family in

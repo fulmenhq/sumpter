@@ -87,11 +87,11 @@ sumpter recipes run extract ~/work/widgetco-orders-recipe \
 Relative paths resolve against three distinct bases depending on where they are
 written:
 
-| Where the path appears                                                                                                               | Resolves relative to        |
-| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| Where the path appears                                                                                                                | Resolves relative to        |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | Inside `recipe.yaml` (`assets.*`, `defaults.input.path`, `defaults.input.files_from`, `defaults.output.path`, local reference tables) | The **recipe directory**    |
-| On the command line (`--files`, `--file-list`, `--input-path`, `--output-path`)                                                      | The **working directory**   |
-| Inside a file list (`--file-list` or `defaults.input.files_from`)                                                                    | The **list file directory** |
+| On the command line (`--files`, `--file-list`, `--input-path`, `--output-path`)                                                       | The **working directory**   |
+| Inside a file list (`--file-list` or `defaults.input.files_from`)                                                                     | The **list file directory** |
 
 Local `defaults.reference_tables[].source` paths (and `--reference-table name=path`
 overrides) must stay strictly inside the recipe directory: absolute paths, `..`

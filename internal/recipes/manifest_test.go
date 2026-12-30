@@ -743,7 +743,7 @@ assets:
   signature: sig.yaml
   extract: ext.yaml`,
 			wantErr:     true,
-			errContains: "version is required",
+			errContains: "missing required property 'version'",
 		},
 		{
 			name: "invalid version",
@@ -764,7 +764,7 @@ assets:
   signature: sig.yaml
   extract: ext.yaml`,
 			wantErr:     true,
-			errContains: "id is required",
+			errContains: "missing required property 'id'",
 		},
 		{
 			name: "invalid kind",

@@ -35,13 +35,13 @@ export-gate conformance for every grain shape (see
 
 Nothing a current user depends on is renamed or removed by the producer profile:
 
-| Surface | Posture |
-| --- | --- |
-| Record envelopes | `extract.data` / `_runtime` layout unchanged |
-| `format: json` / `ndjson` | Same NDJSON/JSONL writer family (`json` remains the canonical token) |
-| Provenance | Still `sumpter.provenance/v1`; new fields are omit-empty only |
-| Parquet | Still a projection of `extract.data`; existing `sumpter.column.*` metadata remains valid when written |
-| Recipes / DSL / reconciliation | Unchanged unless you opt into new recipe keys (for example `defaults.value_profile`) |
+| Surface                        | Posture                                                                                               |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Record envelopes               | `extract.data` / `_runtime` layout unchanged                                                          |
+| `format: json` / `ndjson`      | Same NDJSON/JSONL writer family (`json` remains the canonical token)                                  |
+| Provenance                     | Still `sumpter.provenance/v1`; new fields are omit-empty only                                         |
+| Parquet                        | Still a projection of `extract.data`; existing `sumpter.column.*` metadata remains valid when written |
+| Recipes / DSL / reconciliation | Unchanged unless you opt into new recipe keys (for example `defaults.value_profile`)                  |
 
 A run that never sets `--artifact-descriptor`, never enables
 `defaults.value_profile`, and leaves `--validate-output` at `off` is intended to
@@ -58,9 +58,9 @@ resolution.
 
 Two identities appear on the wire and must not be conflated:
 
-| Identity | Role |
-| --- | --- |
-| `contract: data-artifact/v0` | Portable **contract** capability (host-less). Selects the portable data-artifact contract and its entry schema. |
+| Identity                      | Role                                                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `contract: data-artifact/v0`  | Portable **contract** capability (host-less). Selects the portable data-artifact contract and its entry schema.                     |
 | `sumpter.extract-artifact/v0` | Sumpter **producer profile** string (`producer.profile` / opaque `profile_ref`). Identifies this concrete adoption of the contract. |
 
 Resolution uses an explicit local **`--contract-base`**: a directory containing
@@ -127,11 +127,11 @@ Writes `artifact-descriptor.json` beside the provenance manifest. Requires
 **Grains.** The **primary records grain** is always present. Its `kind` depends
 on output mode; other grains may be added:
 
-| Condition | Grain behavior |
-| --- | --- |
-| Default / per-input extract | Primary grain `kind: record_stream` |
-| `--output-mode aggregate` | Primary grain becomes `kind: aggregation` (same protection floors as the record stream — no lineage laundering). Multi-shard aggregate runs mark representations `sharded` and attach per-shard digests when present. |
-| `--record-index` | **Additional** `object_index` grain describing the **record-index file consumed** by indexed extraction. Sumpter path-sanitizes the reference (relative under known roots, otherwise basename) so host-local absolute paths never appear. It does **not** copy the index into the output bundle and does **not** promise the basename resolves beside the descriptor. |
+| Condition                   | Grain behavior                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default / per-input extract | Primary grain `kind: record_stream`                                                                                                                                                                                                                                                                                                                                   |
+| `--output-mode aggregate`   | Primary grain becomes `kind: aggregation` (same protection floors as the record stream — no lineage laundering). Multi-shard aggregate runs mark representations `sharded` and attach per-shard digests when present.                                                                                                                                                 |
+| `--record-index`            | **Additional** `object_index` grain describing the **record-index file consumed** by indexed extraction. Sumpter path-sanitizes the reference (relative under known roots, otherwise basename) so host-local absolute paths never appear. It does **not** copy the index into the output bundle and does **not** promise the basename resolves beside the descriptor. |
 
 Identity is non-deterministic: `artifact_id` is a fresh UUID URN per run.
 Integrity is carried by digests where present; a rerun is a new artifact even if
@@ -155,11 +155,11 @@ on the production path).
 Descriptor `lifecycle` is mapped from existing provenance completeness signals
 — no second accounting system:
 
-| Provenance signal | `lifecycle` |
-| --- | --- |
-| `incomplete: true` | `incomplete` |
-| Any failed inputs (in the manifest or in `failures.json`) | `partial` |
-| Otherwise | `complete` |
+| Provenance signal                                         | `lifecycle`  |
+| --------------------------------------------------------- | ------------ |
+| `incomplete: true`                                        | `incomplete` |
+| Any failed inputs (in the manifest or in `failures.json`) | `partial`    |
+| Otherwise                                                 | `complete`   |
 
 `draft`, `building`, and `retired` are reserved by the contract and are not
 emitted for finished extract runs.
@@ -176,13 +176,13 @@ Two layers:
    and never configures Bloom filters. That is a Sumpter integrity/privacy
    control on the file bytes, not a substitute for consumer export gates.
 
-| Surface | Default posture |
-| --- | --- |
-| Top-level `protection` | `default_action: block_export`, `default_export_class: internal`, opaque `profile_ref` |
-| NDJSON / aggregate NDJSON | `protection_enforceable_granularity: row` |
+| Surface                                  | Default posture                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Top-level `protection`                   | `default_action: block_export`, `default_export_class: internal`, opaque `profile_ref`            |
+| NDJSON / aggregate NDJSON                | `protection_enforceable_granularity: row`                                                         |
 | Parquet **with** `--artifact-descriptor` | `column` floor; page bounds + page statistics suppressed on every leaf; Bloom filters never wired |
-| Parquet **without** descriptor | Pre-profile writer configuration (page stats retained); no portable column claim |
-| Scan claims | `columnar_scan` only — no `predicate_pushdown` without a matching `pushdown_withheld` set |
+| Parquet **without** descriptor           | Pre-profile writer configuration (page stats retained); no portable column claim                  |
+| Scan claims                              | `columnar_scan` only — no `predicate_pushdown` without a matching `pushdown_withheld` set         |
 
 Recipe `defaults.output.parquet.withhold_columns` is a stronger, separate
 control: named columns are omitted from the Parquet projection entirely
@@ -234,13 +234,13 @@ format). Failed or floor-rejected inputs discard staged observations.
 Opt-in extract validation (`off` by default). Modes are **cumulative** where
 noted; higher rungs include lower portable checks:
 
-| Mode | Checks |
-| --- | --- |
-| `off` (default) | No extra output validation |
-| `sidecars` | Provenance `manifest.json`; `failures.json` / `dispositions.json` when present |
-| `artifact` | `sidecars` plus generated `artifact-descriptor.json` and `fields/records.fields.json` (requires `--artifact-descriptor` and `--contract-base`) |
-| `envelope-sample` | `artifact` plus sampled NDJSON envelopes (first, every 100th, last) against the extract-record-envelope schema |
-| `strict` | `artifact` plus **every** NDJSON record envelope |
+| Mode              | Checks                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off` (default)   | No extra output validation                                                                                                                     |
+| `sidecars`        | Provenance `manifest.json`; `failures.json` / `dispositions.json` when present                                                                 |
+| `artifact`        | `sidecars` plus generated `artifact-descriptor.json` and `fields/records.fields.json` (requires `--artifact-descriptor` and `--contract-base`) |
+| `envelope-sample` | `artifact` plus sampled NDJSON envelopes (first, every 100th, last) against the extract-record-envelope schema                                 |
+| `strict`          | `artifact` plus **every** NDJSON record envelope                                                                                               |
 
 Validation runs on the complete local (or cloud staging) file **before**
 Publish so cloud destinations cannot drop staging before the check.
@@ -296,13 +296,13 @@ unqualified full semantic conformance for every grain.
 
 ## Where to go next
 
-| Need | Document |
-| --- | --- |
-| Extract flags, grains, Parquet, value_profile ops | [Extract Workflow](extract-workflow.md) |
-| Validate descriptor / configs | [Validate Command](user-guide/commands/validate.md) |
-| Run telemetry / flight recorder (`process-run/v0`) | [Process-run producer notes](process-run.md) |
-| Product overview | [Sumpter Overview](sumpter_overview.md) |
-| Contract fixtures for offline CI | `tests/fixtures/data-artifact-contract/v0/` |
+| Need                                               | Document                                            |
+| -------------------------------------------------- | --------------------------------------------------- |
+| Extract flags, grains, Parquet, value_profile ops  | [Extract Workflow](extract-workflow.md)             |
+| Validate descriptor / configs                      | [Validate Command](user-guide/commands/validate.md) |
+| Run telemetry / flight recorder (`process-run/v0`) | [Process-run producer notes](process-run.md)        |
+| Product overview                                   | [Sumpter Overview](sumpter_overview.md)             |
+| Contract fixtures for offline CI                   | `tests/fixtures/data-artifact-contract/v0/`         |
 
 ---
 

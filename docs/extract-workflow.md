@@ -33,13 +33,13 @@ this is a route heuristic, not a memory or decompressed-size bound.
 
 Without a record index, the existing XML dispatcher behaves as follows:
 
-| Estimated XML size | Flag/output/applicability | Input route |
-| --- | --- | --- |
-| At or below 100 MiB | Either `--allow-large-files` setting | DOM |
-| Above 100 MiB | `--allow-large-files` | Streaming; applicability is refused |
-| Above 100 MiB | No flag, eligible record sink, no applicability | Streaming |
-| Above 100 MiB | No flag, no eligible sink (buffered output) | DOM, subject to whole-file read limits |
-| Above 100 MiB | No flag, applicability declared | DOM, subject to whole-file read limits |
+| Estimated XML size  | Flag/output/applicability                       | Input route                            |
+| ------------------- | ----------------------------------------------- | -------------------------------------- |
+| At or below 100 MiB | Either `--allow-large-files` setting            | DOM                                    |
+| Above 100 MiB       | `--allow-large-files`                           | Streaming; applicability is refused    |
+| Above 100 MiB       | No flag, eligible record sink, no applicability | Streaming                              |
+| Above 100 MiB       | No flag, no eligible sink (buffered output)     | DOM, subject to whole-file read limits |
+| Above 100 MiB       | No flag, applicability declared                 | DOM, subject to whole-file read limits |
 
 An eligible sequential sink uses JSON/NDJSON output without selector
 `min_occurrences` floors. Parquet/mixed output and sequential floors are
@@ -1136,10 +1136,9 @@ A **literal** trailing factor such as `* -1` was never affected.
 #### XPath union (`|`) document order and priority fallback
 
 Per XPath 1.0 (§3.3 and §4.2), the union operator `|` forms a single
-deduplicated node-set. For forward-axis union branches (and whenever both
-branches contribute at least one distinct node), proximity positions (`[1]`,
-`[2]`), `string()` coercion, and `array` field mappings follow **document
-order**, not the order in which the union operands are written:
+deduplicated node-set. Proximity positions (`[1]`, `[2]`), `string()` coercion,
+and `array` field mappings over a union follow **document order**, not the
+order in which the union operands are written:
 
 - `(Alpha | Beta)[1]`, `(Beta | Alpha)[1]`, and `string(Beta | Alpha)` all
   select the node that appears **first in the document**.
@@ -1148,26 +1147,10 @@ order**, not the order in which the union operands are written:
   matching node in document order.
 - An `array` field mapping over `Beta | Alpha` emits elements in document
   order, deduplicating nodes selected by multiple branches.
-
-**Engine caveats on the pinned `antchfx/xpath` v1.3.8 union implementation:**
-
-- **Grouped union predicates:** Prefer numeric indices like `[1]` / `[2]` on
-  relative grouped unions (`(Alpha | Beta)[1]`) rather than `[position() = N]`
-  or relative `(Alpha | Beta)[last()]`.
-- **Reverse-axis single-operand unions:** The pinned engine sorts a union node-set
-  into forward document order only when the left operand matches at least one
-  node **and** the right operand contributes at least one distinct node. When
-  only one operand contributes distinct nodes (because the other operand matches
-  nothing or selects only duplicates of the first), the engine retains that
-  operand's evaluation order. For forward axes (`child::`, `descendant::`,
-  `following-sibling::`, `following::`, `@`), single-operand order is already
-  document order. For **reverse axes** (`preceding-sibling::`, `preceding::`,
-  `ancestor::`, `ancestor-or-self::`), a union where only the reverse-axis
-  branch contributes distinct nodes (for example `(preceding-sibling::* | Missing)[1]`
-  or `preceding-sibling::* | ../Alpha` when `../Alpha` is already in
-  `preceding-sibling::*`) retains reverse-axis order (`[nearest, farthest]`)
-  rather than sorting into forward document order. Do not use a union with a
-  dummy branch to force forward document order on a reverse axis.
+- Unions involving reverse axes (`preceding-sibling::`, `preceding::`,
+  `ancestor::`, `ancestor-or-self::`) also return deduplicated nodes in forward
+  document order under `antchfx/xpath` `v1.4.1+`, including when one branch
+  matches nothing or selects only duplicates of the other.
 
 Do not rely on `(Preferred | Fallback)[1]` for priority fallback when
 `<Fallback>` can precede `<Preferred>` in the input. To express priority
@@ -1201,31 +1184,31 @@ field_mappings:
 #### XPath string and regular-expression function contract
 
 Sumpter evaluates `xpath` expressions with the pinned `github.com/antchfx/xpath`
-engine (`v1.3.8`), which provides XPath 1.0 core string/coercion functions plus
+engine (`v1.4.1`), which provides XPath 1.0 core string/coercion functions plus
 a curated subset of XPath 2.0 string and regular-expression functions. The
 functions below form Sumpter's **promised XPath string and regex contract**
 across all three extraction routes (DOM, indexed parallel, and streaming) and
 across both top-level `field_mappings` and nested `item_mapping` /
 `polymorphic_mapping` expressions:
 
-| Function           | Signature                             | Promised behavior                                                                                                                               |
-| ------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `string`           | `string(object?)`                     | Converts a node-set (document-order first node's string value), number, or boolean to string.                                                   |
-| `concat`           | `concat(s1, s2, ...)`                 | Concatenates two or more arguments after string coercion.                                                                                       |
-| `starts-with`      | `starts-with(input, prefix)`          | True when `input` begins with `prefix` (case-sensitive).                                                                                        |
-| `ends-with`        | `ends-with(input, suffix)`            | True when `input` ends with `suffix` (case-sensitive; XPath 2.0 extension).                                                                     |
-| `contains`         | `contains(input, substr)`             | True when `input` contains `substr` (case-sensitive).                                                                                           |
-| `substring-before` | `substring-before(input, sep)`        | Substring of `input` before the first occurrence of `sep`, or `""` when `sep` is not found.                                                     |
-| `substring-after`  | `substring-after(input, sep)`         | Substring of `input` after the first occurrence of `sep`, or `""` when `sep` is not found.                                                      |
-| `substring`        | `substring(input, start[, length])`   | 1-based substring of `input` (see engine caveats below for non-ASCII inputs and fractional/negative bounds).                                    |
-| `string-length`    | `string-length(input?)`               | Length of `input` (or context node string value when omitted; see engine caveats below for UTF-8 byte indexing on non-ASCII inputs).           |
-| `normalize-space`  | `normalize-space(input?)`             | Trims leading/trailing whitespace and collapses internal whitespace runs to a single space.                                                     |
-| `translate`        | `translate(input, from, to)`          | Replaces characters in `from` with corresponding characters in `to` (or removes them when `to` is shorter).                                     |
-| `lower-case`       | `lower-case(input)`                   | Unicode-aware lower-casing (XPath 2.0 extension).                                                                                               |
-| `matches`          | `matches(input, pattern)`             | True when `input` matches the literal Go RE2 regular expression `pattern` (unanchored unless `^`/`$` are written; XPath 2.0 extension).        |
-| `replace`          | `replace(input, pattern, replacement)`| Replaces matches of the literal Go RE2 `pattern` in `input` using the literal `replacement` template (XPath 2.0 extension).                     |
-| `number`           | `number(object?)`                     | Converts string, boolean, or node-set to IEEE 754 `float64` (`NaN` when not a valid number — see [XPath numeric coercion and `NaN` guard](#xpath-numeric-coercion-and-nan-guard)). |
-| `boolean`          | `boolean(object)`                     | Converts node-set (non-empty), string (non-empty), or number (non-zero and not `NaN`) to boolean.                                               |
+| Function           | Signature                              | Promised behavior                                                                                                                                                                  |
+| ------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `string`           | `string(object?)`                      | Converts a node-set (document-order first node's string value), number, or boolean to string.                                                                                      |
+| `concat`           | `concat(s1, s2, ...)`                  | Concatenates two or more arguments after string coercion.                                                                                                                          |
+| `starts-with`      | `starts-with(input, prefix)`           | True when `input` begins with `prefix` (case-sensitive).                                                                                                                           |
+| `ends-with`        | `ends-with(input, suffix)`             | True when `input` ends with `suffix` (case-sensitive; XPath 2.0 extension).                                                                                                        |
+| `contains`         | `contains(input, substr)`              | True when `input` contains `substr` (case-sensitive).                                                                                                                              |
+| `substring-before` | `substring-before(input, sep)`         | Substring of `input` before the first occurrence of `sep`, or `""` when `sep` is not found.                                                                                        |
+| `substring-after`  | `substring-after(input, sep)`          | Substring of `input` after the first occurrence of `sep`, or `""` when `sep` is not found.                                                                                         |
+| `substring`        | `substring(input, start[, length])`    | 1-based Unicode codepoint substring of `input` using XPath 1.0 `round()` bounds and clipped window lengths.                                                                        |
+| `string-length`    | `string-length(input?)`                | Length of `input` (or context node string value when omitted) in Unicode codepoints.                                                                                               |
+| `normalize-space`  | `normalize-space(input?)`              | Trims leading/trailing whitespace and collapses internal whitespace runs to a single space.                                                                                        |
+| `translate`        | `translate(input, from, to)`           | Replaces characters in `from` with corresponding characters in `to` (or removes them when `to` is shorter).                                                                        |
+| `lower-case`       | `lower-case(input)`                    | Unicode-aware lower-casing (XPath 2.0 extension).                                                                                                                                  |
+| `matches`          | `matches(input, pattern)`              | True when `input` matches the literal Go RE2 regular expression `pattern` (unanchored unless `^`/`$` are written; XPath 2.0 extension).                                            |
+| `replace`          | `replace(input, pattern, replacement)` | Replaces matches of the literal Go RE2 `pattern` in `input` using the literal `replacement` template (XPath 2.0 extension).                                                        |
+| `number`           | `number(object?)`                      | Converts string, boolean, or node-set to IEEE 754 `float64` (`NaN` when not a valid number — see [XPath numeric coercion and `NaN` guard](#xpath-numeric-coercion-and-nan-guard)). |
+| `boolean`          | `boolean(object)`                      | Converts node-set (non-empty), string (non-empty), or number (non-zero and not `NaN`) to boolean.                                                                                  |
 
 **Load-time admission rules for `matches` and `replace`.** Sumpter validates
 every XPath expression at config load / preflight time before any input record
@@ -1239,15 +1222,16 @@ is processed:
 - In `replace(input, pattern, replacement)`, the `replacement` template is
   validated against the compiled `pattern` at load time. Only these `$` forms
   are accepted:
-  - `$$` — literal `$` (when `pattern` has at least one capturing group, `$`
-    followed by a digit after `$$` such as `$$1` is rejected because the
-    underlying engine rewrites `$1` after `$$` expansion; use a zero-capture
-    pattern when emitting a literal `$` followed by digits).
+  - `$$` — literal `$` (`$$0` is rejected on all patterns because the
+    underlying engine rewrites `$0` to `${0}` on every `replace()` call, turning
+    `$$0` into `$${0}`; use `concat('$', ...)` or a Sumpter DSL `expression`
+    when emitting a literal `$0`. Likewise, when `pattern` has at least one
+    capturing group, `$$1`..`$$9` are rejected because the engine rewrites
+    `$1`..`$N` to braced form).
   - `$0` (when not immediately followed by a Unicode letter, digit, or `_`) or
     `${0}` — the entire match. When the full match is followed immediately by a
-    Unicode letter, digit, or `_` (for example `${0}USD` or `${0}é`), use braced
-    `${0}` because the pinned engine only rewrites `$1`..`$N` to braced form and
-    Go's `regexp` otherwise parses `$0USD` or `$0é` as an unbraced group name.
+    Unicode letter, digit, or `_` (for example `${0}USD` or `${0}é`), use
+    explicit braced `${0}` so the group boundary is unambiguous.
   - Single-digit `$1`..`$9` (not followed by another digit) or braced
     `${1}`..`${N}` (without leading zeros) — numbered capturing group `1..N`,
     which must be within the number of capturing groups in `pattern`
@@ -1273,29 +1257,27 @@ supported by the pinned XPath engine and are rejected at config load:
 - `tokenize(...)` — not available in XPath; use `substring-before` /
   `substring-after` or `replace` for structured token extraction.
 
-**Engine caveats on `antchfx/xpath` v1.3.8:**
+**Engine caveats on `antchfx/xpath` v1.4.1:**
 
 - **Absent bare node-set in `matches(Node, pattern)`:** When the first argument
   to `matches` is a bare node-set query that selects no node (`Missing`), the
-  pinned engine short-circuits and returns `""` (which coerces to `false` on a
-  boolean field) without testing `pattern` against the empty string — so
-  `matches(Missing, '^$')` evaluates to `false`, whereas a present empty element
-  `matches(EmptyNode, '^$')` evaluates to `true`. Wrap the first argument in
-  `string(...)` or `normalize-space(...)` (for example
-  `matches(string(Missing), '^$')`) when an absent node should be matched as
-  `""`.
-- **UTF-8 byte indexing in `string-length`, `substring`, and `translate`:**
-  `string-length(s)` returns `len(s)` in UTF-8 bytes rather than Unicode
-  codepoints, `substring(s, start[, length])` slices UTF-8 bytes with integer
-  bounds, and `translate(s, from, to)` indexes `from`/`to` by byte position.
-  For ASCII identifiers, codes, and numbers, byte and rune positions are
-  identical. For non-ASCII text where Unicode codepoint count or rune slicing
-  matters, extract the raw string with `xpath` and use the Sumpter DSL's
-  rune-aware `string_length(field)`, `mask_tail(...)`, or `mask_middle(...)`.
-- **Unicode whitespace in `normalize-space`:** Both XPath `normalize-space()`
-  and DSL `normalize_space()` use Go's `unicode.IsSpace` definition, which
-  collapses ASCII whitespace (` `, `\t`, `\r`, `\n`) as well as Unicode space
-  separators such as `\u00A0` (non-breaking space).
+  pinned engine short-circuits and returns `false` without testing `pattern`
+  against the empty string — so `matches(Missing, '^$')` evaluates to `false`,
+  whereas a present empty element `matches(EmptyNode, '^$')` evaluates to
+  `true`. Wrap the first argument in `string(...)` or `normalize-space(...)`
+  (for example `matches(string(Missing), '^$')`) when an absent node should be
+  matched as `""`.
+- **Unicode codepoint indexing in `string-length`, `substring`, and `translate`:**
+  Under `antchfx/xpath` `v1.4.1+`, `string-length(s)`, `substring(s, start[, length])`,
+  and `translate(s, from, to)` operate on Unicode codepoints (runes) rather than
+  raw UTF-8 bytes, and `substring` rounds fractional bounds with XPath 1.0
+  `round()` and clips lengths that extend past the end of `s`.
+- **XML 1.0 vs. Unicode whitespace in `normalize-space`:** Under
+  `antchfx/xpath` `v1.4.1+`, XPath `normalize-space()` trims and collapses only
+  XML 1.0 `S` whitespace (`\x20`, `\t`, `\r`, `\n`), leaving non-ASCII spaces
+  such as `\u00A0` (non-breaking space) intact. By contrast, Sumpter DSL
+  `normalize_space()` uses Go's `unicode.IsSpace` definition and collapses
+  Unicode space separators including `\u00A0`.
 
 **When to use XPath functions vs. Sumpter DSL `expression` mappings:**
 
@@ -1303,10 +1285,11 @@ supported by the pinned XPath engine and are rejected at config load:
   predicates (for example `Line[matches(SKU, '^NM_')]/Amount`), and nested
   `item_mapping` / `polymorphic_mapping` fields (which are XPath-only).
 - Prefer a **Sumpter DSL `expression`** mapping for top-level scalar fields
-  when you need `upper(...)`, rune-aware `string_length(...)` or visual masking
-  (`mask_tail`, `mask_middle`), operator-overridable list membership
-  (`starts_with_any`, `value_in`), external reference tables (`in_reference`,
-  `lookup_reference`), or multi-branch conditional (`? :`) logic.
+  when you need `upper(...)`, nil-safe `string_length(...)` over derived or
+  parameter fields, visual masking (`mask_tail`, `mask_middle`),
+  operator-overridable list membership (`starts_with_any`, `value_in`),
+  external reference tables (`in_reference`, `lookup_reference`), or
+  multi-branch conditional (`? :`) logic.
 
 #### XPath numeric coercion and `NaN` guard
 
@@ -1351,10 +1334,9 @@ field_mappings:
 ```
 
 **Why `number(replace(normalize-space(...), '^$', '0'))` instead of `sum(Amount[matches(...)])`:**
-On the pinned `antchfx/xpath` v1.3.8 engine, `sum()` calls `strconv.ParseFloat`
-on raw, untrimmed node text and silently skips any node with leading or trailing
-whitespace — so `<Amount> 42.50 </Amount>` would pass `matches(normalize-space(.), ...)`
-yet evaluate to `0` under `sum()`. Applying `normalize-space(...)` to the
+On the pinned `antchfx/xpath` v1.4.1 engine, `sum()` converts raw node text
+without trimming non-XML whitespace and propagates `NaN` when any selected node
+is not a valid XPath number. Applying `normalize-space(...)` to the
 predicated node-set and rewriting the empty-string miss `""` to `"0"` with
 `replace(..., '^$', '0')` before `number(...)` ensures validation and numeric
 conversion consume the exact same normalized string across positive, negative,
@@ -1363,7 +1345,6 @@ as a fallback: in IEEE 754 arithmetic, `NaN * 0` is still `NaN`. See worked
 examples `examples/cases/17-xpath-string-and-regex` (guarded numeric conversion)
 and `examples/cases/98-negative-nan-numeric-field` (intentional negative test
 for unguarded `NaN`).
-
 
 ### XML Namespace Binding
 

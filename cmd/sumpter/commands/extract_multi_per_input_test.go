@@ -183,7 +183,9 @@ func TestExtractMulti_PerInputWorkersApplicationOverlap(t *testing.T) {
 		select {
 		case <-deadline:
 			close(release)
-			<-done
+			if err := <-done; err != nil {
+				t.Logf("run after deadline: %v", err)
+			}
 			t.Fatalf("per-input application never reached 2 concurrent workers (peak=%d); application is not overlapping", atomic.LoadInt32(&peak))
 		default:
 			time.Sleep(5 * time.Millisecond)

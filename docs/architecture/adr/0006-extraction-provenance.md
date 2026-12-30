@@ -22,9 +22,7 @@ Sumpter's extract command produces JSONL records today with a per-record
     "validation_included": false
   },
   "extract": {
-    "data": {
-      /* record fields */
-    }
+    "data": {/* record fields */}
   }
 }
 ```
@@ -104,9 +102,7 @@ signing and encryption workflows.
     "validation_included": false
   },
   "extract": {
-    "data": {
-      /* unchanged */
-    }
+    "data": {/* unchanged */}
   }
 }
 ```
