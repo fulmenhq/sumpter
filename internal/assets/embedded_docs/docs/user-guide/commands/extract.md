@@ -55,7 +55,7 @@ sumpter extract files \
 - `--parameter key=value`: Repeatable parameter injected into expression scope and emitted into `extract.data` (a JSON array of strings becomes a list parameter)
 - `--record-index`: Record index path for parallel indexed extraction (`--workers`, `--verify-index`, `--max-record-size-mb`)
 - `--continue-on-error`: Isolate recoverable per-file failures to `<output-path>/failures.json` and continue remaining inputs (requires `--output-path`; exits non-zero when any input fails)
-- `--dry-run`: Validate configuration and input resolvability without writing output
+- `--dry-run`: Validate configuration, offline `output_schema` compilation, and input resolvability without writing output (checks schema admission such as supported `$schema` drafts, local `$ref` targets, and known `format` names; run a full extraction on sample inputs to validate extracted record values)
 - `--provenance-root`: Require local inputs to reside strictly under the given root and record root-relative paths in `manifest.json`
 - `--no-manifest`: Suppress the sidecar `manifest.json`
 

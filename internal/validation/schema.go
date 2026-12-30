@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fulmenhq/goneat/pkg/schema"
 	"gopkg.in/yaml.v3"
 )
 
@@ -184,8 +183,8 @@ func (v *SchemaValidator) validateAgainstSchema(data []byte, schemaBytes []byte,
 		return nil, fmt.Errorf("failed to convert schema to JSON: %w", err)
 	}
 
-	// Validate using goneat schema library
-	result, err := schema.ValidateFromBytes(schemaJSONBytes, dataInterface)
+	// Validate using offline goneat schema adapter
+	result, err := ValidateWithSchemaBytes(schemaJSONBytes, dataInterface)
 	if err != nil {
 		return nil, fmt.Errorf("schema validation failed: %w", err)
 	}

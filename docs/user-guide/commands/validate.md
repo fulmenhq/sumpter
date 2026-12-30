@@ -12,7 +12,7 @@ sumpter validate artifact-descriptor <descriptor.json> --contract-base <dir>
 
 ## Description
 
-The `validate` command validates Sumpter configuration files to ensure they conform to the expected schema structure and values. It supports validation of main configuration, logger configuration, and PII configuration files.
+The `validate` command validates Sumpter configuration files to ensure they conform to the expected schema structure and values. It supports validation of main configuration, logger configuration, and PII configuration files. JSON Schema resolution and validation run completely offline against embedded meta-schemas (`draft-04`, `draft-06`, `draft-07`, `2019-09`, and `2020-12`) with no network requests.
 
 It also validates portable data artifact descriptors against an explicit local
 contract base. The artifact descriptor path uses the host-less capability token

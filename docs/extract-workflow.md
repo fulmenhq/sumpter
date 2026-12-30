@@ -267,6 +267,45 @@ Payload-schema validation (`extract.data` against recipe `output_schema`) remain
 follow-on strictness level; this ladder covers sidecars, the portable artifact
 bundle, and record envelopes.
 
+## Offline `output_schema` Compilation and JSON Schema Dialect Contract
+
+JSON Schema resolution and compilation during recipe load, `--dry-run`, record
+validation, and sidecar validation are strictly offline. Sumpter embeds pinned
+copies of the five standard JSON Schema drafts (`draft-04`, `draft-06`,
+`draft-07`, `2019-09`, and `2020-12`, accepting both `http://` and `https://`
+meta-schema URIs) and never fetches external meta-schemas or `$ref` documents
+over the network. (Configured `s3://` input/output paths and `retrieve` runs
+still perform their declared network operations.)
+
+- **Default dialect (`Draft-07`):** When `output_schema` omits `$schema`, it
+  compiles as `draft-07`. Keywords introduced in Draft 2019-09 or Draft 2020-12
+  (`dependentRequired`, `dependentSchemas`, `unevaluatedProperties`,
+  `prefixItems`, `minContains`) are active only when the schema declares a
+  matching `$schema` such as `"https://json-schema.org/draft/2020-12/schema"`,
+  and Draft-04 boolean `exclusiveMinimum: true` / `exclusiveMaximum: true` forms
+  are refused unless `"http://json-schema.org/draft-04/schema#"` is declared (or
+  numeric bounds are used).
+- **Fail-closed schema admission:** Unrecognized `json-schema.org` draft URLs,
+  the unversioned `json-schema.org/schema` alias, custom external `$schema`
+  meta-schema URLs, external `$ref` URLs, reserved `json-schema.org` `$id`
+  declarations in user schemas, unknown `format` names, and Draft 2020-12
+  array-form `items` (`items: [...]`; use `prefixItems`) are refused at config
+  load (including under `--dry-run`). Define shared subschemas locally under
+  `$defs` or `definitions`.
+- **Format, `$ref` siblings, and RE2 pattern budget:** `format` is asserted in
+  every dialect (RFC 3339 `date`, `time` requiring `Z` or `±HH:MM` offset, and
+  `date-time` with valid UTC month-end `23:59:60` leap-second and lowercase
+  `t`/`z` handling; ISO 8601 `duration`; lowercase and uppercase `uuid`; and
+  UTS 46 `idn-email` checks). Keywords beside `$ref` are evaluated in Draft
+  2019-09 and 2020-12. `pattern` and `patternProperties` compile with Go RE2
+  under a 4,096-byte pattern budget.
+- **Pre-rollout verification:** Using the upgraded `sumpter` binary, run
+  `sumpter extract files --dry-run` or
+  `sumpter recipes run extract <dir> --dry-run` to test `output_schema`
+  compilation without writing output, then run against representative sample
+  inputs to validate extracted record payloads against enforced 2020-12
+  keywords and `format` assertions.
+
 ## Structured Output Layout
 
 ```

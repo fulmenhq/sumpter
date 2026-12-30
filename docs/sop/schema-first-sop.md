@@ -40,7 +40,7 @@ Purpose: Establish a single, unambiguous principle for all programmatic inputs a
 
 ## Tooling
 
-- Validation: `github.com/fulmenhq/goneat/pkg/schema` (Draft-07 and 2020-12; JSON and YAML).
+- Validation: `github.com/fulmenhq/goneat/pkg/schema` (offline embedded meta-schemas for Draft-04, Draft-06, Draft-07, 2019-09, and 2020-12; JSON and YAML).
 - Embedding: curated schemas/docs/examples embedded into the binary; see `docs/sop/embedding-assets-sop.md` (referenced from goneat).
 
 ## Responsibilities

@@ -2,10 +2,13 @@ package artifactcontract
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/fulmenhq/goneat/pkg/schema"
 )
 
 // processRunContractBaseEnv selects the host-less process-run contract base under test.
@@ -593,5 +596,26 @@ func TestResolveContractPrimitivePreservesDataArtifactHash(t *testing.T) {
 	}
 	if viaResolve.BundleSHA256 != BaselineBundleSHA256 {
 		t.Fatalf("data-artifact hash changed: %s", viaResolve.BundleSHA256)
+	}
+}
+
+func TestValidateAgainstSchemaOfflineAdmissionDiagnostics(t *testing.T) {
+	extRefSchema := []byte(`{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "ext": { "$ref": "https://schemas.example.org/common/ext.json" }
+  }
+}`)
+	_, err := validateAgainstSchema(extRefSchema, "test-schema", []byte(`{}`), "descriptor.json")
+	if err == nil {
+		t.Fatal("expected offline schema admission failure for external $ref")
+	}
+	if !strings.Contains(err.Error(), "offline schema compilation refused a $schema or $ref that is not built in") {
+		t.Fatalf("error = %q, want offline admission wrapper", err.Error())
+	}
+	var ae *schema.AdmissionError
+	if !errors.As(err, &ae) || ae.Reason != "unresolved-reference" {
+		t.Fatalf("expected unwrapped *schema.AdmissionError(unresolved-reference), got: %v", err)
 	}
 }

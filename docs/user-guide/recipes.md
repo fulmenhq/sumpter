@@ -145,6 +145,59 @@ field_mappings:
     type: boolean
 ```
 
+## Offline `output_schema` Validation and Supported Drafts
+
+JSON Schema resolution and compilation are completely offline. Sumpter embeds
+pinned meta-schemas for five JSON Schema drafts and never fetches meta-schemas
+or `$ref` targets over the network:
+
+- `draft-04` (`http://json-schema.org/draft-04/schema#`)
+- `draft-06` (`http://json-schema.org/draft-06/schema#`)
+- `draft-07` (`http://json-schema.org/draft-07/schema#` — default when `$schema` is omitted)
+- `2019-09` (`https://json-schema.org/draft/2019-09/schema`)
+- `2020-12` (`https://json-schema.org/draft/2020-12/schema`)
+
+_(Configured `s3://` input/output paths and `retrieve` workflows still perform
+their normal network I/O; only JSON Schema resolution is offline.)_
+
+Key authoring rules for `output_schema`:
+
+- **Declare `$schema` explicitly when using newer or Draft-04 keywords:** An
+  `output_schema` without `$schema` compiles as **Draft-07**, where Draft
+  2019-09 and Draft 2020-12 keywords (`dependentRequired`, `dependentSchemas`,
+  `unevaluatedProperties`, `prefixItems`, `minContains`) are inactive and
+  Draft-04 boolean `exclusiveMinimum: true` / `exclusiveMaximum: true` forms are
+  refused (declare `"http://json-schema.org/draft-04/schema#"` or use numeric
+  `exclusiveMinimum` / `exclusiveMaximum`). Declare
+  `$schema: "https://json-schema.org/draft/2020-12/schema"` when your schema
+  relies on 2020-12 keywords.
+- **Pin a concrete built-in draft and bundle subschemas locally:** Unrecognized
+  `json-schema.org` draft URLs, the unversioned `json-schema.org/schema` alias,
+  custom external `$schema` URLs, and external `$ref` URLs are refused at load
+  time. Define reusable subschemas locally under `$defs` with `#/$defs/<name>`
+  (Draft 2019-09 and 2020-12) or under `definitions` with
+  `#/definitions/<name>` (Draft-04 through Draft-07).
+- **`format` assertions and 2020-12 rules apply strictly:** `format` keywords
+  (`date`, `time`, `date-time`, `duration`, `email`, `idn-email`, `uri`, `uuid`,
+  `ipv4`, `ipv6`, `regex`, etc.) are asserted across every draft, and unknown
+  `format` names fail schema compilation (RFC 3339 `format: "time"` values must
+  include `Z` or a numeric `±HH:MM` offset; `format: "duration"` requires a
+  valid ISO 8601 duration; `format: "uuid"` accepts both lowercase and
+  uppercase hex). In Draft 2019-09 and 2020-12, sibling keywords next to `$ref`
+  are evaluated, and tuple schemas in Draft 2020-12 must use `prefixItems`
+  rather than array-valued `items`. `pattern` and `patternProperties` compile
+  with Go RE2 under a 4,096-byte pattern budget.
+- **Testing a recipe with the new binary before rollout:**
+  1. Run `sumpter recipes run extract <dir> --files <sample> --dry-run` (or
+     `sumpter extract files ... --dry-run`) using the upgraded `sumpter` binary
+     to compile `output_schema` and check for refused `$schema` dialects,
+     external `$ref`s, unknown `format` names, or invalid schema definitions
+     without writing output.
+  2. Run an extraction with the upgraded `sumpter` binary on representative
+     sample inputs to verify that extracted records satisfy newly enforced Draft
+     2020-12 keywords and `format` assertions (`--dry-run` compiles the schema
+     and checks input availability, not record payloads).
+
 ## Studying Bundled Examples and Embedded Docs
 
 - **Embedded documentation:** `docs/dsl-reference.md` and the pages under

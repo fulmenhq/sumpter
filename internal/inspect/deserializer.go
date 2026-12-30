@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fulmenhq/goneat/pkg/schema"
+	"github.com/fulmenhq/sumpter/internal/validation"
 	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
 )
@@ -67,8 +67,8 @@ func (d *RegistryDeserializer) validateRegistryFile(registryPath string, registr
 		return fmt.Errorf("failed to read schema file %s: %w", schemaPath, err)
 	}
 
-	// Validate using goneat schema library
-	result, err := schema.ValidateDataFromBytes(schemaBytes, registryBytes)
+	// Validate using offline goneat schema adapter
+	result, err := validation.ValidateDataWithSchemaBytes(schemaBytes, registryBytes)
 	if err != nil {
 		return fmt.Errorf("schema validation error: %w", err)
 	}
@@ -128,7 +128,7 @@ func (d *RegistryDeserializer) DeserializeRegistryFromBytes(registryBytes []byte
 	}
 
 	// Validate against schema
-	result, err := schema.ValidateDataFromBytes(schemaBytes, registryBytes)
+	result, err := validation.ValidateDataWithSchemaBytes(schemaBytes, registryBytes)
 	if err != nil {
 		return nil, fmt.Errorf("schema validation error: %w", err)
 	}
@@ -178,7 +178,7 @@ func (d *RegistryDeserializer) ValidateRegistryFile(registryPath string) error {
 	}
 
 	// Validate against schema
-	result, err := schema.ValidateDataFromBytes(schemaBytes, registryBytes)
+	result, err := validation.ValidateDataWithSchemaBytes(schemaBytes, registryBytes)
 	if err != nil {
 		return fmt.Errorf("schema validation error: %w", err)
 	}

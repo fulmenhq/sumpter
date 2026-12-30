@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fulmenhq/goneat/pkg/schema"
 	"github.com/fulmenhq/sumpter/internal/assets"
 	"github.com/fulmenhq/sumpter/internal/extract/streaming"
 	"github.com/fulmenhq/sumpter/internal/inspect/configgen"
 	"github.com/fulmenhq/sumpter/internal/logging"
 	"github.com/fulmenhq/sumpter/internal/uriio"
 	"github.com/fulmenhq/sumpter/internal/utils"
+	"github.com/fulmenhq/sumpter/internal/validation"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 	"golang.org/x/net/html/charset"
@@ -1134,7 +1134,7 @@ func validateJSONAgainstEmbeddedSchema(jsonData []byte) error {
 	}
 
 	// Validate
-	res, err := schema.ValidateFromBytes(schemaBytes, dataInterface)
+	res, err := validation.ValidateWithSchemaBytes(schemaBytes, dataInterface)
 	if err != nil {
 		return fmt.Errorf("output schema validation failed: %w", err)
 	}
