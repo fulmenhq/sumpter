@@ -8,6 +8,23 @@ Retention policy: the latest 10 versions live inline; older versions are archive
 
 ## [Unreleased]
 
+### Fixed
+
+- **Offline JSON Schema resolution and zero startup network fetches** — JSON Schema meta-schemas for `draft-04`, `draft-06`, `draft-07`, `2019-09`, and `2020-12` are embedded in the binary (`github.com/fulmenhq/goneat` `v0.6.12` / `santhosh-tekuri/jsonschema/v6`, with `goneat`'s embedded schema registry deferring compilation until first use). Commands no longer contact `json-schema.org` at startup or during validation, removing the ~1.2–1.3 s per-invocation download penalty and preventing startup hangs on closed or blackholed networks. (Configured `s3://` input/output paths and `retrieve` commands continue to perform their declared network I/O.) `GONEAT_OFFLINE_SCHEMA_VALIDATION` is retired and has no effect.
+
+### Changed
+
+- **Compatibility change — stricter offline JSON Schema admission and Draft 2020-12 / `format` enforcement:** upgrading the JSON Schema engine from `gojsonschema` to `goneat v0.6.12` (`jsonschema/v6`) tightens both schema compilation and record validation:
+  - **Draft 2020-12 keywords now enforced:** `dependentRequired`, `dependentSchemas`, `unevaluatedProperties`, `prefixItems`, and `minContains` — previously ignored on `gojsonschema` — are now evaluated, and records violating them fail validation.
+  - **Array-form `items` refused in Draft 2020-12:** tuple schemas under Draft 2020-12 must use `prefixItems`; array-valued `items` fails schema compilation.
+  - **Default dialect when `$schema` is omitted:** schemas without `$schema` compile as **Draft-07**, leaving Draft 2019-09 and Draft 2020-12 keywords inactive unless `$schema` is declared explicitly (for example `"https://json-schema.org/draft/2020-12/schema"`), and refusing Draft-04 boolean `exclusiveMinimum: true` / `exclusiveMaximum: true` forms unless `$schema: "http://json-schema.org/draft-04/schema#"` is declared or numeric bounds are used.
+  - **Unbundled `$schema` dialects and external `$ref`s refused offline:** unrecognized `json-schema.org` draft URLs, the unversioned `json-schema.org/schema` alias, custom external `$schema` meta-schema URLs, and external `$ref` URLs (previously downloaded at runtime or silently accepted) now fail closed at schema compilation with offline guidance. Bundle shared definitions locally under `$defs` or `definitions`.
+  - **`format` asserted in all drafts and unknown `format` names refused:** `format` (`date`, `time`, `date-time`, `duration`, `email`, `idn-email`, `uri`, `uuid`, `ipv4`, `ipv6`, `regex`, etc.) is enforced across every dialect, and unrecognized `format` names fail schema compilation rather than being skipped. In particular, `format: "time"` values without a UTC offset (such as `"10:00:00"`) and invalid `format: "duration"` values (previously accepted) are now refused.
+  - **Keywords alongside `$ref` evaluated in Draft 2019-09 and 2020-12.**
+  - **Go RE2 regular-expression engine and pattern budget:** `pattern` and `patternProperties` compile with Go RE2 under a 4,096-byte pattern budget; PCRE/ECMAScript-only constructs (such as lookarounds or backreferences) fail schema compilation.
+  - **Values previously rejected that now pass:** uppercase `format: "uuid"` values, valid UTC-equivalent `23:59:60` leap seconds (requiring the last day of the UTC month for `date-time`), lowercase `t` and `z` in RFC 3339 timestamps, valid mailboxes previously rejected by `gojsonschema`, and non-string values under a `format`-only schema now pass.
+  - **Pre-rollout testing for external recipes:** using the upgraded `sumpter` binary before rollout, run `sumpter extract files --dry-run` (or `sumpter recipes run extract <dir> --dry-run`) to compile `output_schema` and surface any refused `$schema`, external `$ref`, array-form `items`, or unknown `format` without writing output, then run extraction on representative sample inputs to validate records against newly enforced Draft 2020-12 keywords and `format` assertions. See [Offline `output_schema` Validation and Supported Drafts](docs/user-guide/recipes.md#offline-output_schema-validation-and-supported-drafts).
+
 ## [0.4.2] - 2026-11-08
 
 ### Added

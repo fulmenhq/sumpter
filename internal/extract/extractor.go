@@ -434,7 +434,7 @@ func buildOutputValidator(outputSchema map[string]interface{}, uniform bool) (*s
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal output schema: %w", err)
 	}
-	return schema.NewValidatorFromBytes(schemaBytes)
+	return validation.CompileSchemaValidator(schemaBytes)
 }
 
 func nullableOutputSchema(outputSchema map[string]interface{}) (map[string]interface{}, error) {

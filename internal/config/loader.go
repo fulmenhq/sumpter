@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fulmenhq/goneat/pkg/schema"
 	"github.com/fulmenhq/sumpter/internal/assets"
 	"github.com/fulmenhq/sumpter/internal/utils"
 	"github.com/fulmenhq/sumpter/internal/validation"
@@ -381,7 +380,7 @@ func (l *Loader) LoadRetrieveConfig(configPath string) (*RetrieveConfig, error) 
 		return nil, fmt.Errorf("failed to parse config YAML: %w", err)
 	}
 
-	result, err := schema.ValidateFromBytes(jsonSchemaBytes, dataInterface)
+	result, err := validation.ValidateWithSchemaBytes(jsonSchemaBytes, dataInterface)
 	if err != nil {
 		return nil, fmt.Errorf("schema validation failed: %w", err)
 	}

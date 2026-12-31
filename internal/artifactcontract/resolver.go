@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fulmenhq/goneat/pkg/schema"
+	"github.com/fulmenhq/sumpter/internal/validation"
 )
 
 const (
@@ -373,7 +373,7 @@ func validateAgainstSchema(schemaBytes []byte, schemaName string, data []byte, f
 	if err != nil {
 		return nil, fmt.Errorf("normalize schema: %w", err)
 	}
-	schemaResult, err := schema.ValidateFromBytes(normalized, document)
+	schemaResult, err := validation.ValidateWithSchemaBytes(normalized, document)
 	if err != nil {
 		return nil, fmt.Errorf("validate against schema: %w", err)
 	}
