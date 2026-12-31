@@ -5,11 +5,10 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
 
+	syssignal "github.com/3leaps/sysprims/signal"
 	"github.com/fulmenhq/sumpter/internal/config"
 	"github.com/fulmenhq/sumpter/internal/logging"
 	"github.com/spf13/cobra"
@@ -47,13 +46,52 @@ Inspired by the Fulmen ecosystem and the American West's "sumpter" horses.`,
 	SilenceUsage:     true,
 }
 
-// Execute runs the root command under a cancelable context bound to SIGINT/SIGTERM.
-// That context is the production source of process-run "canceled" terminals for
-// extract-multi (Cobra cmd.Context()), without introducing a control socket (C4).
+// Execute runs the root command under a cancelable context managed by
+// sysprims/signal. A first SIGINT or SIGTERM cancels cmd.Context() with no
+// forced grace-deadline cutoff so extract-multi process-run cards and cloud
+// staging directories clean up gracefully; a second SIGINT within the catalog
+// double-tap window (2s) exits with status 130 via ProcessExitAdapter.
 func Execute() error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	return rootCmd.ExecuteContext(ctx)
+	return executeWithSignalManager(context.Background(), syssignal.ProcessExitAdapter, rootCmd.ExecuteContext)
+}
+
+func newCLISignalPolicy() (*syssignal.ManagerPolicy, error) {
+	doubleTap, err := syssignal.DoubleTapFromCatalog()
+	if err != nil {
+		return nil, err
+	}
+	return syssignal.NewManagerPolicy([]string{"int", "term"}, &doubleTap, syssignal.GraceMs{})
+}
+
+func executeWithSignalManager(parent context.Context, exitAdapter func(int), run func(context.Context) error) error {
+	policy, err := newCLISignalPolicy()
+	if err != nil {
+		return fmt.Errorf("configure signal policy: %w", err)
+	}
+
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+
+	runDone := make(chan struct{})
+	mgr := syssignal.NewManager(policy)
+	mgr.OnShutdown(func() {
+		cancel()
+		<-runDone
+	})
+	if exitAdapter != nil {
+		mgr.SetExitAdapter(exitAdapter)
+	}
+	if _, err := mgr.Start(); err != nil {
+		close(runDone)
+		return fmt.Errorf("start signal manager: %w", err)
+	}
+	defer func() {
+		mgr.Stop()
+		mgr.Wait()
+	}()
+	defer close(runDone)
+
+	return run(ctx)
 }
 
 func init() {
