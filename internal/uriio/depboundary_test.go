@@ -30,6 +30,7 @@ var deniedDependencies = []string{
 	"mattn/go-sqlite3",
 	"modernc.org/sqlite",
 	"3leaps/gofulmen",
+	"fulmenhq/gofulmen",
 }
 
 // seamDeps returns the deduplicated transitive dependency import paths reachable

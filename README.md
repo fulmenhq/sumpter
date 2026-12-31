@@ -142,7 +142,7 @@ Intel Macs: build from source — `go install github.com/fulmenhq/sumpter/cmd/su
 
 **Requirements**
 
-- Go 1.26+
+- Go 1.26.12+
 - Standard build toolchain
 - (Optional) CGO for seekable-zstd compressed indexes
 
