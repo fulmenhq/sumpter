@@ -67,8 +67,8 @@ func motoPool(t *testing.T) (*uriio.ProviderPool, string) {
 	if profile != "" {
 		hc.Profile = profile
 	} else {
-		hc.AccessKeyID = uriio.Secret(keyID)
-		hc.SecretAccessKey = uriio.Secret(secret)
+		hc.AccessKeyID = uriio.NewSecret(keyID)
+		hc.SecretAccessKey = uriio.NewSecret(secret)
 	}
 	cfg := &uriio.CredentialsConfig{Handles: map[string]uriio.HandleConfig{"moto": hc}}
 	pool := uriio.NewProviderPool(uriio.NewResolver(cfg, nil))

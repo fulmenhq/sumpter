@@ -9,7 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"gopkg.in/yaml.v3"
+	"github.com/3leaps/yamlprims/yaml"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 const (
@@ -211,44 +212,23 @@ func (c *AggregationConfig) ApplyDefaults() {
 	}
 }
 
-// UnmarshalYAML tracks whether tolerance was explicitly supplied so authors
-// can opt into exact comparisons with tolerance: 0.
-func (c *AggregationConfig) UnmarshalYAML(value *yaml.Node) error {
-	type aggregationConfigYAML struct {
-		Name       string  `yaml:"name"`
-		Expression string  `yaml:"expression"`
-		CompareTo  string  `yaml:"compare_to"`
-		Tolerance  float64 `yaml:"tolerance"`
+// MarkExplicitFieldsFromYAML records whether tolerance was explicitly supplied
+// on the YAML mapping node so authors can opt into exact comparisons with
+// tolerance: 0, then materializes omitted defaults.
+func (c *AggregationConfig) MarkExplicitFieldsFromYAML(node yaml.Node) {
+	if c == nil {
+		return
 	}
-
-	raw := aggregationConfigYAML{
-		Tolerance: defaultAggregationTolerance,
-	}
-
-	toleranceSet := false
-	if value.Kind == yaml.MappingNode {
-		for i := 0; i+1 < len(value.Content); i += 2 {
-			if value.Content[i].Value == "tolerance" {
-				toleranceSet = true
-				break
-			}
+	if m, ok := node.Value().AsMapping(); ok {
+		if _, exists := m.Get("tolerance"); exists {
+			c.toleranceSet = true
 		}
 	}
-
-	if err := value.Decode(&raw); err != nil {
-		return err
-	}
-
-	c.Name = raw.Name
-	c.Expression = raw.Expression
-	c.CompareTo = raw.CompareTo
-	c.Tolerance = raw.Tolerance
-	c.toleranceSet = toleranceSet
-	return nil
+	c.ApplyDefaults()
 }
 
 // ApplyDefaults materializes failure-policy defaults while preserving explicit
-// YAML false overrides captured by UnmarshalYAML.
+// YAML false overrides captured by MarkExplicitFieldsFromYAML.
 func (p *FailurePolicy) ApplyDefaults() {
 	if p == nil {
 		return
@@ -261,44 +241,73 @@ func (p *FailurePolicy) ApplyDefaults() {
 	}
 }
 
-// UnmarshalYAML sets the schema-documented defaults before applying user
-// values, preserving explicit false overrides for boolean fields.
-func (p *FailurePolicy) UnmarshalYAML(value *yaml.Node) error {
-	type failurePolicyYAML struct {
-		FailOnFatal      bool `yaml:"fail_on_fatal"`
-		ErrorThreshold   int  `yaml:"error_threshold"`
-		WarningThreshold int  `yaml:"warning_threshold"`
-		HaltOnFirstFatal bool `yaml:"halt_on_first_fatal"`
+// MarkExplicitFieldsFromYAML records whether fail_on_fatal or
+// halt_on_first_fatal was explicitly set on the YAML mapping node, then
+// materializes omitted defaults so explicit false overrides are preserved.
+func (p *FailurePolicy) MarkExplicitFieldsFromYAML(node yaml.Node) {
+	if p == nil {
+		return
 	}
-
-	raw := failurePolicyYAML{
-		FailOnFatal:      true,
-		HaltOnFirstFatal: true,
+	if m, ok := node.Value().AsMapping(); ok {
+		if _, exists := m.Get("fail_on_fatal"); exists {
+			p.failOnFatalSet = true
+		}
+		if _, exists := m.Get("halt_on_first_fatal"); exists {
+			p.haltOnFirstFatalSet = true
+		}
 	}
+	p.ApplyDefaults()
+}
 
-	failOnFatalSet := false
-	haltOnFirstFatalSet := false
-	if value.Kind == yaml.MappingNode {
-		for i := 0; i+1 < len(value.Content); i += 2 {
-			switch value.Content[i].Value {
-			case "fail_on_fatal":
-				failOnFatalSet = true
-			case "halt_on_first_fatal":
-				haltOnFirstFatalSet = true
+// MarkExplicitFieldsFromYAML records explicit zero/false overrides on nested
+// failure_policy and aggregations nodes and materializes their omitted defaults.
+func (m *ValidationMetadata) MarkExplicitFieldsFromYAML(node yaml.Node) {
+	if m == nil {
+		return
+	}
+	vmMap, ok := node.Value().AsMapping()
+	if !ok {
+		return
+	}
+	if fpNode, exists := vmMap.Get("failure_policy"); exists {
+		m.FailurePolicy.MarkExplicitFieldsFromYAML(*fpNode)
+	}
+	if aggNode, exists := vmMap.Get("aggregations"); exists {
+		if items, ok := aggNode.Value().AsSequence(); ok {
+			for i := 0; i < len(items) && i < len(m.Aggregations); i++ {
+				m.Aggregations[i].MarkExplicitFieldsFromYAML(items[i])
 			}
 		}
 	}
+}
 
-	if err := value.Decode(&raw); err != nil {
+// UnmarshalFailurePolicyYAML decodes a FailurePolicy from YAML bytes while
+// preserving explicit false overrides and materializing omitted defaults.
+func UnmarshalFailurePolicyYAML(data []byte, dst *FailurePolicy) error {
+	doc, err := yamlcodec.LoadBytes(data)
+	if err != nil {
 		return err
 	}
+	root := doc.IntoRoot()
+	if err := yamlcodec.UnmarshalNode(root, dst); err != nil {
+		return err
+	}
+	dst.MarkExplicitFieldsFromYAML(root)
+	return nil
+}
 
-	p.FailOnFatal = raw.FailOnFatal
-	p.ErrorThreshold = raw.ErrorThreshold
-	p.WarningThreshold = raw.WarningThreshold
-	p.HaltOnFirstFatal = raw.HaltOnFirstFatal
-	p.failOnFatalSet = failOnFatalSet
-	p.haltOnFirstFatalSet = haltOnFirstFatalSet
+// UnmarshalValidationMetadataYAML decodes ValidationMetadata from YAML bytes
+// while preserving explicit false/zero overrides on failure_policy and aggregations.
+func UnmarshalValidationMetadataYAML(data []byte, dst *ValidationMetadata) error {
+	doc, err := yamlcodec.LoadBytes(data)
+	if err != nil {
+		return err
+	}
+	root := doc.IntoRoot()
+	if err := yamlcodec.UnmarshalNode(root, dst); err != nil {
+		return err
+	}
+	dst.MarkExplicitFieldsFromYAML(root)
 	return nil
 }
 

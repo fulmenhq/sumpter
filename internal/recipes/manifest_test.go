@@ -1,6 +1,7 @@
 package recipes
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
@@ -990,5 +991,50 @@ func TestLoadManifestInputFormat(t *testing.T) {
 				t.Fatalf("include pattern = %q, want %q", m.Defaults.Input.IncludePattern, tc.wantPattern)
 			}
 		})
+	}
+}
+
+func TestWriteAndUnmarshalManifestYAMLRoundTripAndStrictness(t *testing.T) {
+	src := &Manifest{
+		Version:     "recipe/v0.1.0",
+		Kind:        "extract",
+		ID:          "strict_test",
+		DisplayName: "Strict Test",
+		Assets: Assets{
+			Signature: "signature/sig.yaml",
+			Extract:   "extract/ext.yaml",
+		},
+		Defaults: Defaults{
+			Parameters: map[string]ParamValue{
+				"env":     ScalarParam("prod"),
+				"regions": ListParam([]string{"us-east-1", "eu-west-1"}),
+			},
+		},
+	}
+
+	var buf bytes.Buffer
+	if err := WriteManifestYAML(&buf, src); err != nil {
+		t.Fatalf("WriteManifestYAML failed: %v", err)
+	}
+
+	decoded, err := UnmarshalManifestYAML(buf.Bytes())
+	if err != nil {
+		t.Fatalf("UnmarshalManifestYAML failed: %v\nYAML:\n%s", err, buf.String())
+	}
+	if got := decoded.Defaults.Parameters["env"].Scalar(); got != "prod" {
+		t.Fatalf("env default = %q, want prod", got)
+	}
+	if got := decoded.Defaults.Parameters["regions"].List(); len(got) != 2 || got[0] != "us-east-1" || got[1] != "eu-west-1" {
+		t.Fatalf("regions default = %v, want [us-east-1 eu-west-1]", got)
+	}
+
+	// Unknown field and YAML 1.1 boolean words on bool fields must be rejected.
+	for name, bad := range map[string]string{
+		"unknown_field": "version: recipe/v0.1.0\nkind: extract\nid: bad\nextra_key: 1\nassets:\n  signature: s.yaml\n  extract: e.yaml\n",
+		"yaml11_bool":   "version: recipe/v0.1.0\nkind: extract\nid: bad\nassets:\n  signature: s.yaml\n  extract: e.yaml\ndefaults:\n  progress: yes\n",
+	} {
+		if _, err := UnmarshalManifestYAML([]byte(bad)); err == nil {
+			t.Fatalf("%s: expected error, got nil", name)
+		}
 	}
 }

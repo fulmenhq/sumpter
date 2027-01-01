@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 	"go.uber.org/zap"
-	"gopkg.in/yaml.v3"
 )
 
 //go:embed embedded_dialects/*.yaml
@@ -109,7 +109,7 @@ func (r *RegistryLoader) loadEmbeddedDialects(registry *DialectRegistry) error {
 		}
 
 		var dialect Dialect
-		if err := yaml.Unmarshal(data, &dialect); err != nil {
+		if err := yamlcodec.Unmarshal(data, &dialect); err != nil {
 			r.logger.Warn("failed to parse embedded dialect", zap.String("file", entry.Name()), zap.Error(err))
 			continue
 		}
@@ -145,7 +145,7 @@ func (r *RegistryLoader) loadExternalDialects(registry *DialectRegistry, dialect
 		}
 
 		var dialect Dialect
-		if err := yaml.Unmarshal(data, &dialect); err != nil {
+		if err := yamlcodec.Unmarshal(data, &dialect); err != nil {
 			r.logger.Warn("failed to parse external dialect", zap.String("file", path), zap.Error(err))
 			return nil
 		}
@@ -181,7 +181,7 @@ func (r *RegistryLoader) loadExtensions(registry *DialectRegistry, extensionsDir
 		}
 
 		var extension Extension
-		if err := yaml.Unmarshal(data, &extension); err != nil {
+		if err := yamlcodec.Unmarshal(data, &extension); err != nil {
 			r.logger.Warn("failed to parse extension", zap.String("file", path), zap.Error(err))
 			return nil
 		}
@@ -194,7 +194,7 @@ func (r *RegistryLoader) loadExtensions(registry *DialectRegistry, extensionsDir
 		}
 
 		var dialect Dialect
-		if err := yaml.Unmarshal(dialectData, &dialect); err != nil {
+		if err := yamlcodec.Unmarshal(dialectData, &dialect); err != nil {
 			r.logger.Warn("failed to parse dialect for extension", zap.String("dialect_file", extension.Source), zap.Error(err))
 			return nil
 		}

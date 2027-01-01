@@ -3,7 +3,6 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,9 +11,9 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 
 	"github.com/fulmenhq/sumpter/internal/extract"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 // oddKeyDoc has two records whose keys are a dotted key, a nested pair with
@@ -159,13 +158,12 @@ func TestInspectJSONGenerateConfigRoundTrip(t *testing.T) {
 	config := string(raw)
 
 	// One YAML document, loadable as-is.
-	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	var first, second any
-	if err := dec.Decode(&first); err != nil {
+	docs, err := yamlcodec.LoadAllBytes(raw)
+	if err != nil {
 		t.Fatalf("decode config: %v", err)
 	}
-	if err := dec.Decode(&second); !errors.Is(err, io.EOF) {
-		t.Fatalf("config has more than one YAML document: %v", err)
+	if len(docs) != 1 {
+		t.Fatalf("config has %d YAML documents, want 1", len(docs))
 	}
 	ext, err := extract.LoadExtractConfig("gen.yaml")
 	if err != nil {

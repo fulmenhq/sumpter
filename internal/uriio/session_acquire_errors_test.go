@@ -43,7 +43,7 @@ func TestAcquirePreservesUnavailableGETAfterHEAD(t *testing.T) {
 				defer server.Close()
 				cfg := &CredentialsConfig{Handles: map[string]HandleConfig{"test": {
 					Region: "us-east-1", Endpoint: server.URL, ForcePathStyle: true, Insecure: true,
-					AccessKeyID: Secret("synthetic-key"), SecretAccessKey: Secret("synthetic-secret-value"),
+					AccessKeyID: NewSecret("synthetic-key"), SecretAccessKey: NewSecret("synthetic-secret-value"),
 				}}}
 				session := NewSession(NewResolver(cfg, nil), t.TempDir(), "get-error")
 				defer func() {

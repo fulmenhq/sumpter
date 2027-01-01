@@ -19,10 +19,10 @@ import (
 	"github.com/fulmenhq/sumpter/internal/uriio"
 	"github.com/fulmenhq/sumpter/internal/utils"
 	"github.com/fulmenhq/sumpter/internal/validation"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 	"golang.org/x/net/html/charset"
-	"gopkg.in/yaml.v3"
 )
 
 type InspectOptions struct {
@@ -1119,7 +1119,7 @@ func validateJSONAgainstEmbeddedSchema(jsonData []byte) error {
 
 	// Convert YAML schema to JSON for goneat validation
 	var schemaInterface interface{}
-	if err := yaml.Unmarshal(schemaYAMLBytes, &schemaInterface); err != nil {
+	if err := yamlcodec.Unmarshal(schemaYAMLBytes, &schemaInterface); err != nil {
 		return fmt.Errorf("failed to parse schema YAML: %w", err)
 	}
 	schemaBytes, err := json.Marshal(schemaInterface)

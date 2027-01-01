@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
+	"github.com/fulmenhq/goneat/pkg/schema"
 	"github.com/fulmenhq/sumpter/internal/validation"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 	"go.uber.org/zap"
-	"gopkg.in/yaml.v3"
 )
 
 // RegistryDeserializer handles deserialization and validation of dialect registry files
@@ -56,6 +59,29 @@ func (d *RegistryDeserializer) DeserializeRegistryFile(registryPath string) (*Di
 	return &registry, nil
 }
 
+func validateRegistryBytesAgainstSchema(schemaBytes, registryBytes []byte) (*schema.Result, error) {
+	var dataInterface interface{}
+	if err := yamlcodec.Unmarshal(registryBytes, &dataInterface); err != nil {
+		if jsonErr := json.Unmarshal(registryBytes, &dataInterface); jsonErr != nil {
+			return nil, fmt.Errorf("failed to parse registry as YAML or JSON: yaml error: %w, json error: %w", err, jsonErr)
+		}
+	}
+
+	var schemaInterface interface{}
+	if err := yamlcodec.Unmarshal(schemaBytes, &schemaInterface); err != nil {
+		if jsonErr := json.Unmarshal(schemaBytes, &schemaInterface); jsonErr != nil {
+			return nil, fmt.Errorf("failed to parse registry schema as YAML or JSON: yaml error: %w, json error: %w", err, jsonErr)
+		}
+	}
+
+	schemaJSONBytes, err := json.Marshal(schemaInterface)
+	if err != nil {
+		return nil, fmt.Errorf("failed to convert registry schema to JSON: %w", err)
+	}
+
+	return validation.ValidateWithSchemaBytes(schemaJSONBytes, dataInterface)
+}
+
 // validateRegistryFile validates the registry file against the schema
 func (d *RegistryDeserializer) validateRegistryFile(registryPath string, registryBytes []byte) error {
 	// Get the schema file path
@@ -67,8 +93,8 @@ func (d *RegistryDeserializer) validateRegistryFile(registryPath string, registr
 		return fmt.Errorf("failed to read schema file %s: %w", schemaPath, err)
 	}
 
-	// Validate using offline goneat schema adapter
-	result, err := validation.ValidateDataWithSchemaBytes(schemaBytes, registryBytes)
+	// Validate using offline goneat schema adapter after decoding via yamlcodec
+	result, err := validateRegistryBytesAgainstSchema(schemaBytes, registryBytes)
 	if err != nil {
 		return fmt.Errorf("schema validation error: %w", err)
 	}
@@ -95,10 +121,50 @@ func (d *RegistryDeserializer) validateRegistryFile(registryPath string, registr
 	return nil
 }
 
+type dialectRegistryWire struct {
+	RegistryVersion string           `yaml:"registry_version"`
+	LastUpdated     string           `yaml:"last_updated,omitempty"`
+	Dialects        []Dialect        `yaml:"dialects"`
+	Extensions      []Extension      `yaml:"extensions,omitempty"`
+	Validation      *ValidationRules `yaml:"validation,omitempty"`
+}
+
+func parseRegistryTimestamp(raw string) (time.Time, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return time.Time{}, nil
+	}
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02"} {
+		if parsed, err := time.Parse(layout, trimmed); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("invalid last_updated timestamp %q", raw)
+}
+
+func unmarshalDialectRegistryYAML(data []byte, registry *DialectRegistry) error {
+	var wire dialectRegistryWire
+	if err := yamlcodec.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	lastUpdated, err := parseRegistryTimestamp(wire.LastUpdated)
+	if err != nil {
+		return err
+	}
+	*registry = DialectRegistry{
+		RegistryVersion: wire.RegistryVersion,
+		LastUpdated:     lastUpdated,
+		Dialects:        wire.Dialects,
+		Extensions:      wire.Extensions,
+		Validation:      wire.Validation,
+	}
+	return nil
+}
+
 // parseRegistryData parses the registry data from bytes
 func (d *RegistryDeserializer) parseRegistryData(data []byte, registry *DialectRegistry) error {
 	// Try YAML first (our standard format), then JSON for backward compatibility
-	if err := yaml.Unmarshal(data, registry); err != nil {
+	if err := unmarshalDialectRegistryYAML(data, registry); err != nil {
 		d.logger.Debug("failed to parse as YAML, trying JSON", zap.Error(err))
 
 		// Try JSON as fallback
@@ -128,7 +194,7 @@ func (d *RegistryDeserializer) DeserializeRegistryFromBytes(registryBytes []byte
 	}
 
 	// Validate against schema
-	result, err := validation.ValidateDataWithSchemaBytes(schemaBytes, registryBytes)
+	result, err := validateRegistryBytesAgainstSchema(schemaBytes, registryBytes)
 	if err != nil {
 		return nil, fmt.Errorf("schema validation error: %w", err)
 	}
@@ -178,7 +244,7 @@ func (d *RegistryDeserializer) ValidateRegistryFile(registryPath string) error {
 	}
 
 	// Validate against schema
-	result, err := validation.ValidateDataWithSchemaBytes(schemaBytes, registryBytes)
+	result, err := validateRegistryBytesAgainstSchema(schemaBytes, registryBytes)
 	if err != nil {
 		return fmt.Errorf("schema validation error: %w", err)
 	}
@@ -195,6 +261,11 @@ func (d *RegistryDeserializer) ValidateRegistryFile(registryPath string) error {
 		}
 
 		return fmt.Errorf("registry file validation failed: %d errors found", len(result.Errors))
+	}
+
+	var probe DialectRegistry
+	if err := d.parseRegistryData(registryBytes, &probe); err != nil {
+		return fmt.Errorf("failed to parse registry data: %w", err)
 	}
 
 	d.logger.Info("registry file validation passed",

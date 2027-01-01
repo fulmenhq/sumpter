@@ -3,8 +3,6 @@ package dsl
 import (
 	"math"
 	"testing"
-
-	"gopkg.in/yaml.v3"
 )
 
 func TestEvaluateReconciliationsGroupByGeneratesComponents(t *testing.T) {
@@ -204,14 +202,14 @@ func TestRunValidationAccumulatesArrayPathRecords(t *testing.T) {
 func TestValidationSeverity_OmittedSeverity_DefaultsError(t *testing.T) {
 	record := map[string]interface{}{"actual": 1}
 	var metadata ValidationMetadata
-	if err := yaml.Unmarshal([]byte(`
+	if err := UnmarshalValidationMetadataYAML([]byte(`
 enable: true
 validations:
   - name: actual_matches_expected
     rule: actual == 2
     message: actual should match expected
 `), &metadata); err != nil {
-		t.Fatalf("yaml.Unmarshal failed: %v", err)
+		t.Fatalf("UnmarshalValidationMetadataYAML failed: %v", err)
 	}
 
 	runtime, err := RunValidation(&metadata, record)
@@ -234,7 +232,7 @@ validations:
 func TestRunValidation_OmittedFailurePolicyFailsOnFatal(t *testing.T) {
 	record := map[string]interface{}{"actual": 1}
 	var metadata ValidationMetadata
-	if err := yaml.Unmarshal([]byte(`
+	if err := UnmarshalValidationMetadataYAML([]byte(`
 enable: true
 validations:
   - name: fatal_mismatch
@@ -242,7 +240,7 @@ validations:
     severity: fatal
     message: fatal mismatch
 `), &metadata); err != nil {
-		t.Fatalf("yaml.Unmarshal failed: %v", err)
+		t.Fatalf("UnmarshalValidationMetadataYAML failed: %v", err)
 	}
 
 	runtime, err := RunValidation(&metadata, record)
@@ -262,7 +260,7 @@ validations:
 func TestRunValidation_ExplicitFailOnFatalFalseDoesNotFailFatal(t *testing.T) {
 	record := map[string]interface{}{"actual": 1}
 	var metadata ValidationMetadata
-	if err := yaml.Unmarshal([]byte(`
+	if err := UnmarshalValidationMetadataYAML([]byte(`
 enable: true
 failure_policy:
   fail_on_fatal: false
@@ -272,7 +270,7 @@ validations:
     severity: fatal
     message: fatal mismatch
 `), &metadata); err != nil {
-		t.Fatalf("yaml.Unmarshal failed: %v", err)
+		t.Fatalf("UnmarshalValidationMetadataYAML failed: %v", err)
 	}
 
 	runtime, err := RunValidation(&metadata, record)
@@ -289,7 +287,7 @@ validations:
 func TestRunValidation_HaltOnFirstFatalDefaultsTrue(t *testing.T) {
 	record := map[string]interface{}{"actual": 1}
 	var metadata ValidationMetadata
-	if err := yaml.Unmarshal([]byte(`
+	if err := UnmarshalValidationMetadataYAML([]byte(`
 enable: true
 validations:
   - name: fatal_mismatch
@@ -301,7 +299,7 @@ validations:
     severity: error
     message: should be skipped
 `), &metadata); err != nil {
-		t.Fatalf("yaml.Unmarshal failed: %v", err)
+		t.Fatalf("UnmarshalValidationMetadataYAML failed: %v", err)
 	}
 
 	runtime, err := RunValidation(&metadata, record)
@@ -320,7 +318,7 @@ validations:
 func TestRunValidation_ExplicitHaltOnFirstFatalFalseContinues(t *testing.T) {
 	record := map[string]interface{}{"actual": 1}
 	var metadata ValidationMetadata
-	if err := yaml.Unmarshal([]byte(`
+	if err := UnmarshalValidationMetadataYAML([]byte(`
 enable: true
 failure_policy:
   halt_on_first_fatal: false
@@ -334,7 +332,7 @@ validations:
     severity: error
     message: should be evaluated
 `), &metadata); err != nil {
-		t.Fatalf("yaml.Unmarshal failed: %v", err)
+		t.Fatalf("UnmarshalValidationMetadataYAML failed: %v", err)
 	}
 
 	runtime, err := RunValidation(&metadata, record)
@@ -394,7 +392,7 @@ func TestComputeAggregationsUsesDefaultTolerance(t *testing.T) {
 
 func TestAggregationExplicitZeroToleranceRequiresExactMatch(t *testing.T) {
 	var metadata ValidationMetadata
-	if err := yaml.Unmarshal([]byte(`
+	if err := UnmarshalValidationMetadataYAML([]byte(`
 enable: true
 aggregations:
   - name: computed_total
@@ -402,7 +400,7 @@ aggregations:
     compare_to: reported_total
     tolerance: 0
 `), &metadata); err != nil {
-		t.Fatalf("yaml.Unmarshal failed: %v", err)
+		t.Fatalf("UnmarshalValidationMetadataYAML failed: %v", err)
 	}
 
 	err := ComputeAggregations(NewValidationRuntime(), metadata.Aggregations, map[string]interface{}{

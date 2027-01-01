@@ -3,16 +3,18 @@ package recipes
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
+	"github.com/3leaps/yamlprims/yaml"
 	"github.com/fulmenhq/sumpter/internal/assets"
 	"github.com/fulmenhq/sumpter/internal/utils"
 	"github.com/fulmenhq/sumpter/internal/validation"
-	"gopkg.in/yaml.v3"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 // semverPattern matches a strict semver string (MAJOR.MINOR.PATCH with
@@ -231,16 +233,11 @@ func LoadManifest(manifestPath string) (*Manifest, error) {
 
 	// A later-release input format gets its own message ahead of the schema's
 	// generic enum error.
-	var probe struct {
-		Defaults struct {
-			Input struct {
-				Format string `yaml:"format"`
-			} `yaml:"input"`
-		} `yaml:"defaults"`
-	}
-	if yaml.Unmarshal(data, &probe) == nil {
-		if err := validateInputFormat(probe.Defaults.Input.Format); err != nil {
-			return nil, err
+	if doc, parseErr := yamlcodec.LoadBytes(data); parseErr == nil {
+		if format, ok := probeManifestInputFormat(doc.IntoRoot()); ok {
+			if err := validateInputFormat(format); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -248,8 +245,8 @@ func LoadManifest(manifestPath string) (*Manifest, error) {
 		return nil, err
 	}
 
-	var manifest Manifest
-	if err := yaml.Unmarshal(data, &manifest); err != nil {
+	manifest, err := UnmarshalManifestYAML(data)
+	if err != nil {
 		return nil, fmt.Errorf("failed to parse manifest %s: %w", manifestPath, err)
 	}
 
@@ -258,7 +255,148 @@ func LoadManifest(manifestPath string) (*Manifest, error) {
 	}
 	manifest.applyDefaults()
 
-	return &manifest, nil
+	return manifest, nil
+}
+
+type defaultsWire struct {
+	Cadence                  string                    `yaml:"cadence,omitempty"`
+	Input                    InputDefaults             `yaml:"input"`
+	Output                   OutputDefaults            `yaml:"output"`
+	ClientID                 string                    `yaml:"client_id"`
+	SiteID                   string                    `yaml:"site_id"`
+	Parameters               map[string]yaml.Node      `yaml:"parameters,omitempty"`
+	ParametersRequired       []string                  `yaml:"parameters_required,omitempty"`
+	ParametersInternal       []string                  `yaml:"parameters_internal,omitempty"`
+	SourceExtraction         []SourceExtractionPattern `yaml:"source_extraction,omitempty"`
+	SourceExtractionRequired []string                  `yaml:"source_extraction_required,omitempty"`
+	ReferenceTables          []ReferenceTableDecl      `yaml:"reference_tables,omitempty"`
+	ValueProfile             *ValueProfileDefaults     `yaml:"value_profile,omitempty"`
+	Workers                  int                       `yaml:"workers"`
+	Progress                 bool                      `yaml:"progress"`
+}
+
+type manifestWire struct {
+	Version        string        `yaml:"version"`
+	ID             string        `yaml:"id"`
+	Kind           Kind          `yaml:"kind"`
+	DisplayName    string        `yaml:"display_name,omitempty"`
+	Description    string        `yaml:"description,omitempty"`
+	Tags           []string      `yaml:"tags,omitempty"`
+	CreatedAt      string        `yaml:"created_at,omitempty"`
+	ContentVersion string        `yaml:"content_version,omitempty"`
+	Owners         []Owner       `yaml:"owners,omitempty"`
+	Documentation  Documentation `yaml:"documentation,omitempty"`
+	Assets         Assets        `yaml:"assets"`
+	Defaults       defaultsWire  `yaml:"defaults,omitempty"`
+	Notes          string        `yaml:"notes,omitempty"`
+}
+
+func probeManifestInputFormat(root yaml.Node) (string, bool) {
+	top, ok := root.Value().AsMapping()
+	if !ok {
+		return "", false
+	}
+	defaultsNode, ok := top.Get("defaults")
+	if !ok {
+		return "", false
+	}
+	defaultsMap, ok := defaultsNode.Value().AsMapping()
+	if !ok {
+		return "", false
+	}
+	inputNode, ok := defaultsMap.Get("input")
+	if !ok {
+		return "", false
+	}
+	inputMap, ok := inputNode.Value().AsMapping()
+	if !ok {
+		return "", false
+	}
+	formatNode, ok := inputMap.Get("format")
+	if !ok {
+		return "", false
+	}
+	return formatNode.Value().AsStr()
+}
+
+// UnmarshalManifestYAML decodes a Manifest from YAML 1.2.2 Core Schema bytes.
+func UnmarshalManifestYAML(data []byte) (*Manifest, error) {
+	var wire manifestWire
+	if err := yamlcodec.Unmarshal(data, &wire); err != nil {
+		return nil, err
+	}
+	params, err := DecodeParamValueMap(wire.Defaults.Parameters)
+	if err != nil {
+		return nil, err
+	}
+	return &Manifest{
+		Version:        wire.Version,
+		ID:             wire.ID,
+		Kind:           wire.Kind,
+		DisplayName:    wire.DisplayName,
+		Description:    wire.Description,
+		Tags:           wire.Tags,
+		CreatedAt:      wire.CreatedAt,
+		ContentVersion: wire.ContentVersion,
+		Owners:         wire.Owners,
+		Documentation:  wire.Documentation,
+		Assets:         wire.Assets,
+		Defaults: Defaults{
+			Cadence:                  wire.Defaults.Cadence,
+			Input:                    wire.Defaults.Input,
+			Output:                   wire.Defaults.Output,
+			ClientID:                 wire.Defaults.ClientID,
+			SiteID:                   wire.Defaults.SiteID,
+			Parameters:               params,
+			ParametersRequired:       wire.Defaults.ParametersRequired,
+			ParametersInternal:       wire.Defaults.ParametersInternal,
+			SourceExtraction:         wire.Defaults.SourceExtraction,
+			SourceExtractionRequired: wire.Defaults.SourceExtractionRequired,
+			ReferenceTables:          wire.Defaults.ReferenceTables,
+			ValueProfile:             wire.Defaults.ValueProfile,
+			Workers:                  wire.Defaults.Workers,
+			Progress:                 wire.Defaults.Progress,
+		},
+		Notes: wire.Notes,
+	}, nil
+}
+
+// WriteManifestYAML serializes manifest as YAML 1.2.2 Core Schema text to w.
+func WriteManifestYAML(w io.Writer, manifest *Manifest) error {
+	if manifest == nil {
+		return fmt.Errorf("manifest cannot be nil")
+	}
+	wire := manifestWire{
+		Version:        manifest.Version,
+		ID:             manifest.ID,
+		Kind:           manifest.Kind,
+		DisplayName:    manifest.DisplayName,
+		Description:    manifest.Description,
+		Tags:           manifest.Tags,
+		CreatedAt:      manifest.CreatedAt,
+		ContentVersion: manifest.ContentVersion,
+		Owners:         manifest.Owners,
+		Documentation:  manifest.Documentation,
+		Assets:         manifest.Assets,
+		Defaults: defaultsWire{
+			Cadence:                  manifest.Defaults.Cadence,
+			Input:                    manifest.Defaults.Input,
+			Output:                   manifest.Defaults.Output,
+			ClientID:                 manifest.Defaults.ClientID,
+			SiteID:                   manifest.Defaults.SiteID,
+			Parameters:               ParamValuesToYAMLNodes(manifest.Defaults.Parameters),
+			ParametersRequired:       manifest.Defaults.ParametersRequired,
+			ParametersInternal:       manifest.Defaults.ParametersInternal,
+			SourceExtraction:         manifest.Defaults.SourceExtraction,
+			SourceExtractionRequired: manifest.Defaults.SourceExtractionRequired,
+			ReferenceTables:          manifest.Defaults.ReferenceTables,
+			ValueProfile:             manifest.Defaults.ValueProfile,
+			Workers:                  manifest.Defaults.Workers,
+			Progress:                 manifest.Defaults.Progress,
+		},
+		Notes: manifest.Notes,
+	}
+	return yamlcodec.MarshalWriter(w, wire)
 }
 
 func validateAgainstSchema(data []byte, manifestPath string) error {

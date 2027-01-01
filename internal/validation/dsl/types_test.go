@@ -5,13 +5,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"github.com/3leaps/yamlprims/yaml"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 func TestFailurePolicy_OmittedFailOnFatal_DefaultsTrue(t *testing.T) {
 	var policy FailurePolicy
-	if err := yaml.Unmarshal([]byte("{}"), &policy); err != nil {
-		t.Fatalf("yaml.Unmarshal failed: %v", err)
+	if err := UnmarshalFailurePolicyYAML([]byte("{}"), &policy); err != nil {
+		t.Fatalf("UnmarshalFailurePolicyYAML failed: %v", err)
 	}
 
 	policy.ApplyDefaults()
@@ -26,8 +27,8 @@ func TestFailurePolicy_OmittedFailOnFatal_DefaultsTrue(t *testing.T) {
 
 func TestFailurePolicy_ExplicitFailOnFatalFalse_RespectsOverride(t *testing.T) {
 	var policy FailurePolicy
-	if err := yaml.Unmarshal([]byte("fail_on_fatal: false\nhalt_on_first_fatal: false\n"), &policy); err != nil {
-		t.Fatalf("yaml.Unmarshal failed: %v", err)
+	if err := UnmarshalFailurePolicyYAML([]byte("fail_on_fatal: false\nhalt_on_first_fatal: false\n"), &policy); err != nil {
+		t.Fatalf("UnmarshalFailurePolicyYAML failed: %v", err)
 	}
 
 	policy.ApplyDefaults()
@@ -90,8 +91,12 @@ func TestSchemaRuntimeParity_ValidationSeverityDefault(t *testing.T) {
 	defaultNode := mustDirectMappingChild(t, severity, "default")
 
 	got := normalizeValidationSeverity("")
-	if got != defaultNode.Value {
-		t.Fatalf("runtime validation severity default = %q, schema default = %q", got, defaultNode.Value)
+	schemaDefault, ok := defaultNode.Value().AsStr()
+	if !ok {
+		t.Fatalf("default node kind = %s, want string", defaultNode.Value().KindName())
+	}
+	if got != schemaDefault {
+		t.Fatalf("runtime validation severity default = %q, schema default = %q", got, schemaDefault)
 	}
 }
 
@@ -103,7 +108,7 @@ func TestSchemaRuntimeParity_AggregationToleranceDefault(t *testing.T) {
 	defaultNode := mustDirectMappingChild(t, tolerance, "default")
 
 	var schemaDefault float64
-	if err := defaultNode.Decode(&schemaDefault); err != nil {
+	if err := yamlcodec.UnmarshalNode(defaultNode, &schemaDefault); err != nil {
 		t.Fatalf("failed to decode aggregation tolerance default: %v", err)
 	}
 
@@ -114,7 +119,7 @@ func TestSchemaRuntimeParity_AggregationToleranceDefault(t *testing.T) {
 	}
 }
 
-func readExtractSchema(t *testing.T) *yaml.Node {
+func readExtractSchema(t *testing.T) yaml.Node {
 	t.Helper()
 
 	path := filepath.Join("..", "..", "..", "schemas", "extract", "v0.1.0", "extract-record-match-schema.yaml")
@@ -123,34 +128,28 @@ func readExtractSchema(t *testing.T) *yaml.Node {
 		t.Fatalf("failed to read extract schema: %v", err)
 	}
 
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
+	doc, err := yamlcodec.LoadBytes(data)
+	if err != nil {
 		t.Fatalf("failed to parse extract schema: %v", err)
 	}
-	if len(doc.Content) == 0 {
-		t.Fatal("extract schema document is empty")
-	}
-	return doc.Content[0]
+	return doc.IntoRoot()
 }
 
-func assertBoolDefaultMatches(t *testing.T, properties *yaml.Node, field string, runtimeDefault bool) {
+func assertBoolDefaultMatches(t *testing.T, properties yaml.Node, field string, runtimeDefault bool) {
 	t.Helper()
 
 	fieldNode := mustMappingChild(t, properties, field)
 	defaultNode := mustDirectMappingChild(t, fieldNode, "default")
-	if defaultNode.Kind != yaml.ScalarNode {
-		t.Fatalf("%s default node kind = %v, want scalar", field, defaultNode.Kind)
-	}
-	var schemaDefault bool
-	if err := defaultNode.Decode(&schemaDefault); err != nil {
-		t.Fatalf("failed to decode %s default: %v", field, err)
+	schemaDefault, ok := defaultNode.Value().AsBool()
+	if !ok {
+		t.Fatalf("%s default node kind = %s, want bool", field, defaultNode.Value().KindName())
 	}
 	if runtimeDefault != schemaDefault {
 		t.Fatalf("%s runtime default = %v, schema default = %v", field, runtimeDefault, schemaDefault)
 	}
 }
 
-func mustMappingChild(t *testing.T, node *yaml.Node, path ...string) *yaml.Node {
+func mustMappingChild(t *testing.T, node yaml.Node, path ...string) yaml.Node {
 	t.Helper()
 
 	current := node
@@ -160,17 +159,28 @@ func mustMappingChild(t *testing.T, node *yaml.Node, path ...string) *yaml.Node 
 	return current
 }
 
-func mustDirectMappingChild(t *testing.T, node *yaml.Node, key string) *yaml.Node {
+func mustDirectMappingChild(t *testing.T, node yaml.Node, key string) yaml.Node {
 	t.Helper()
 
-	if node.Kind != yaml.MappingNode {
-		t.Fatalf("node for key %q kind = %v, want mapping", key, node.Kind)
+	m, ok := node.Value().AsMapping()
+	if !ok {
+		t.Fatalf("node for key %q kind = %s, want mapping", key, node.Value().KindName())
 	}
-	for i := 0; i+1 < len(node.Content); i += 2 {
-		if node.Content[i].Value == key {
-			return node.Content[i+1]
+	child, found := m.Get(key)
+	if !found {
+		t.Fatalf("key %q not found", key)
+	}
+	return *child
+}
+
+func TestUnmarshalValidationMetadataRejectsUnknownFieldsAndYAML11Booleans(t *testing.T) {
+	for name, bad := range map[string]string{
+		"unknown_failure_policy_field": "enable: true\nfailure_policy:\n  fail_on_error: true\n",
+		"yaml11_boolean_word":          "enable: yes\n",
+	} {
+		var meta ValidationMetadata
+		if err := UnmarshalValidationMetadataYAML([]byte(bad), &meta); err == nil {
+			t.Fatalf("%s: expected error, got nil (%+v)", name, meta)
 		}
 	}
-	t.Fatalf("key %q not found", key)
-	return nil
 }

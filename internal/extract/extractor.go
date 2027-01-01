@@ -27,8 +27,8 @@ import (
 	"github.com/fulmenhq/sumpter/internal/provenance"
 	"github.com/fulmenhq/sumpter/internal/validation"
 	"github.com/fulmenhq/sumpter/internal/validation/dsl"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 	"go.uber.org/zap"
-	"gopkg.in/yaml.v3"
 )
 
 var (
@@ -58,7 +58,7 @@ func LoadSignatureConfig(path string) (*FileSignature, error) {
 	}
 
 	var cfg FileSignature
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	if err := yamlcodec.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse signature config: %w", err)
 	}
 
@@ -113,7 +113,7 @@ func LoadApplicabilityConfig(path string) (*ApplicabilityConfig, error) {
 	}
 
 	var cfg ApplicabilityConfig
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	if err := yamlcodec.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse applicability config: %w", err)
 	}
 	if err := validateApplicabilityConfig(&cfg); err != nil {
@@ -164,15 +164,37 @@ func LoadExtractConfig(path string) (*ExtractRecordMatch, error) {
 		return nil, fmt.Errorf("extract config validation failed for %s:\n%s", path, validationResult.ErrorSummary())
 	}
 
-	var cfg ExtractRecordMatch
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	cfg, err := UnmarshalExtractConfigYAML(data)
+	if err != nil {
 		return nil, fmt.Errorf("failed to parse extract config: %w", err)
 	}
 
-	if err := prepareExtractConfig(&cfg); err != nil {
+	if err := prepareExtractConfig(cfg); err != nil {
 		return nil, fmt.Errorf("failed to prepare extract config: %w", err)
 	}
 
+	return cfg, nil
+}
+
+// UnmarshalExtractConfigYAML decodes an ExtractRecordMatch from YAML bytes and
+// records explicit zero/false overrides on nested validation_metadata fields.
+func UnmarshalExtractConfigYAML(data []byte) (*ExtractRecordMatch, error) {
+	doc, err := yamlcodec.LoadBytes(data)
+	if err != nil {
+		return nil, err
+	}
+	root := doc.IntoRoot()
+	var cfg ExtractRecordMatch
+	if err := yamlcodec.UnmarshalNode(root, &cfg); err != nil {
+		return nil, err
+	}
+	if cfg.ValidationMetadata != nil {
+		if rootMap, ok := root.Value().AsMapping(); ok {
+			if vmNode, exists := rootMap.Get("validation_metadata"); exists {
+				cfg.ValidationMetadata.MarkExplicitFieldsFromYAML(*vmNode)
+			}
+		}
+	}
 	return &cfg, nil
 }
 

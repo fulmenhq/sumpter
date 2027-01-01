@@ -1,6 +1,9 @@
 package transforms
 
 import (
+	"math"
+	"math/big"
+	"strconv"
 	"testing"
 )
 
@@ -340,6 +343,42 @@ func TestBlindStringTransform(t *testing.T) {
 			params: map[string]interface{}{"mode": "mask_all", "mask_char": "#"},
 			want:   "####",
 		},
+		{
+			name:   "keep_first int64 count from yamlprims",
+			input:  "sensitive",
+			params: map[string]interface{}{"mode": "keep_first", "count": int64(1)},
+			want:   "s********",
+		},
+		{
+			name:   "keep_first int64 zero count masks all",
+			input:  "sensitive",
+			params: map[string]interface{}{"mode": "keep_first", "count": int64(0)},
+			want:   "*********",
+		},
+		{
+			name:   "keep_last uint64 count",
+			input:  "account1234",
+			params: map[string]interface{}{"mode": "keep_last", "count": uint64(2)},
+			want:   "*********34",
+		},
+		{
+			name:   "keep_first big.Int count",
+			input:  "sensitive",
+			params: map[string]interface{}{"mode": "keep_first", "count": big.NewInt(2)},
+			want:   "se*******",
+		},
+		{
+			name:   "keep_domain non-email falls back to keep_first masking",
+			input:  "not-an-email",
+			params: map[string]interface{}{"mode": "keep_domain", "count": int64(2)},
+			want:   "no**********",
+		},
+		{
+			name:   "keep_domain non-ASCII local part uses rune indexing",
+			input:  "üser@example.com",
+			params: map[string]interface{}{"mode": "keep_domain", "count": int64(1)},
+			want:   "ü***@example.com",
+		},
 	}
 
 	for _, tt := range tests {
@@ -357,8 +396,32 @@ func TestBlindStringTransform(t *testing.T) {
 
 // TestBlindStringTransform_ErrorCases tests error handling
 func TestBlindStringTransform_ErrorCases(t *testing.T) {
-	_, err := BlindStringTransform("test", map[string]interface{}{"mode": "invalid"})
-	if err == nil {
-		t.Error("expected error for invalid mode, got nil")
+	for name, params := range map[string]map[string]interface{}{
+		"invalid_mode":                     {"mode": "invalid"},
+		"negative_int":                     {"mode": "keep_first", "count": -1},
+		"negative_int64":                   {"mode": "keep_first", "count": int64(-2)},
+		"fractional_float64":               {"mode": "keep_first", "count": 1.5},
+		"overflow_float64_exclusive_bound": {"mode": "keep_first", "count": math.Ldexp(1, strconv.IntSize-1)},
+		"string_count":                     {"mode": "keep_first", "count": "2"},
+	} {
+		if _, err := BlindStringTransform("test", params); err == nil {
+			t.Errorf("%s: expected error, got nil", name)
+		}
+	}
+}
+
+func TestParseBlindCountFloat64UpperBound(t *testing.T) {
+	maxExclusive := math.Ldexp(1, strconv.IntSize-1)
+	if _, err := parseBlindCount(maxExclusive); err == nil {
+		t.Fatalf("parseBlindCount(%v) succeeded, want exclusive upper-bound rejection", maxExclusive)
+	}
+
+	below := math.Nextafter(maxExclusive, 0)
+	got, err := parseBlindCount(below)
+	if err != nil {
+		t.Fatalf("parseBlindCount(%v) failed: %v", below, err)
+	}
+	if got <= 0 {
+		t.Fatalf("parseBlindCount(%v) = %d, want positive int", below, got)
 	}
 }

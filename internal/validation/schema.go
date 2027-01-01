@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 // SchemaValidator provides schema validation for Sumpter configs
@@ -161,7 +161,7 @@ func (v *SchemaValidator) validateAgainstSchema(data []byte, schemaBytes []byte,
 	// Parse data to interface{} for validation
 	var dataInterface interface{}
 	// Try YAML first, then JSON
-	if err := yaml.Unmarshal(data, &dataInterface); err != nil {
+	if err := yamlcodec.Unmarshal(data, &dataInterface); err != nil {
 		// Fallback to JSON
 		if jsonErr := json.Unmarshal(data, &dataInterface); jsonErr != nil {
 			return nil, fmt.Errorf("failed to parse data as YAML or JSON: yaml error: %w, json error: %w", err, jsonErr)
@@ -170,7 +170,7 @@ func (v *SchemaValidator) validateAgainstSchema(data []byte, schemaBytes []byte,
 
 	// Parse schema - try YAML first, then JSON, then convert to JSON for goneat
 	var schemaInterface interface{}
-	if err := yaml.Unmarshal(schemaBytes, &schemaInterface); err != nil {
+	if err := yamlcodec.Unmarshal(schemaBytes, &schemaInterface); err != nil {
 		// Try JSON
 		if jsonErr := json.Unmarshal(schemaBytes, &schemaInterface); jsonErr != nil {
 			return nil, fmt.Errorf("failed to parse schema as YAML or JSON: yaml error: %w, json error: %w", err, jsonErr)
@@ -291,7 +291,7 @@ func (v *SchemaValidator) ValidateFile(configFile string) (*ValidationResult, er
 	default:
 		// Try to detect from content by looking for version field
 		var config map[string]interface{}
-		if err := yaml.Unmarshal(data, &config); err != nil {
+		if err := yamlcodec.Unmarshal(data, &config); err != nil {
 			return nil, fmt.Errorf("failed to parse config file %s: %w", configFile, err)
 		}
 

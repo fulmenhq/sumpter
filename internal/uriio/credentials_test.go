@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/fulmenhq/sumpter/internal/uriio"
-	"gopkg.in/yaml.v3"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 // Recognizable credential literals used to prove neither escapes redaction.
@@ -28,8 +28,8 @@ func TestSecretRedactionAcrossSurfaces(t *testing.T) {
 	hc := uriio.HandleConfig{
 		Profile:         "prod-readonly",
 		Region:          "us-east-1",
-		AccessKeyID:     uriio.Secret(theAccessKeyID),
-		SecretAccessKey: uriio.Secret(theSecret),
+		AccessKeyID:     uriio.NewSecret(theAccessKeyID),
+		SecretAccessKey: uriio.NewSecret(theSecret),
 	}
 
 	surfaces := map[string]string{
@@ -54,11 +54,11 @@ func TestSecretRedactionAcrossSurfaces(t *testing.T) {
 	}
 	surfaces["json"] = string(jsonBytes)
 
-	// YAML serialization surface (the surface devrev flagged: a string alias
-	// would otherwise emit cleartext).
-	yamlBytes, err := yaml.Marshal(hc)
+	// YAML serialization surface (encapsulated Secret struct prevents
+	// reflection-based YAML serializers from ever seeing the cleartext field).
+	yamlBytes, err := yamlcodec.Marshal(hc)
 	if err != nil {
-		t.Fatalf("yaml.Marshal: %v", err)
+		t.Fatalf("yamlcodec.Marshal: %v", err)
 	}
 	surfaces["yaml"] = string(yamlBytes)
 

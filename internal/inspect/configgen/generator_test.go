@@ -10,7 +10,6 @@ import (
 
 	"github.com/fulmenhq/sumpter/internal/extract"
 	"github.com/fulmenhq/sumpter/internal/validation"
-	"gopkg.in/yaml.v3"
 )
 
 func TestGenerateDominantRecordConfig(t *testing.T) {
@@ -284,11 +283,11 @@ func generateFromString(t *testing.T, input string, opts Options) *Result {
 
 func parseExtractConfig(t *testing.T, data []byte) *extract.ExtractRecordMatch {
 	t.Helper()
-	var cfg extract.ExtractRecordMatch
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		t.Fatalf("yaml.Unmarshal: %v\n%s", err, data)
+	cfg, err := extract.UnmarshalExtractConfigYAML(data)
+	if err != nil {
+		t.Fatalf("UnmarshalExtractConfigYAML: %v\n%s", err, data)
 	}
-	return &cfg
+	return cfg
 }
 
 func assertSchemaValid(t *testing.T, data []byte) {
