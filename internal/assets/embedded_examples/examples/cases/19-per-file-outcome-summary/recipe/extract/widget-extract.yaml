@@ -49,7 +49,7 @@ validation_metadata:
   array_path: orders
   failure_policy:
     fail_on_fatal: true
-    fail_on_error: true
+    error_threshold: 0
     halt_on_first_fatal: true
   accumulations:
     - name: order_count

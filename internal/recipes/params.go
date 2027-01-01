@@ -4,11 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"github.com/3leaps/yamlprims/yaml"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
-// ParamValue is a recipe parameter value: either a scalar string (the historical
-// SUM-003/SUM-020 form) or a list of strings (SUM-040). Exactly one form is set.
+// ParamValue is a recipe parameter value: either a scalar string or a list of
+// strings. Exactly one form is set.
 //
 // A list value carries set-membership / leading-prefix reference data that an
 // operator overrides at run time (`--parameter k='["a","b"]'`) and that DSL
@@ -70,57 +71,101 @@ func (p ParamValue) AsScope() interface{} {
 	return p.scalar
 }
 
-// UnmarshalYAML decodes a recipe `defaults.parameters.<key>` value. A YAML scalar
-// becomes a scalar string (unchanged from the historical map[string]string form);
-// a YAML sequence becomes a strict list of strings. Non-string members, empty
-// members, and nested/mapping members are rejected loudly rather than coerced.
-func (p *ParamValue) UnmarshalYAML(node *yaml.Node) error {
-	switch node.Kind {
-	case yaml.ScalarNode:
-		var s string
-		if err := node.Decode(&s); err != nil {
-			return fmt.Errorf("parameter value must be a string or a list of strings: %w", err)
-		}
-		p.isList = false
-		p.scalar = s
-		p.list = nil
-		return nil
-	case yaml.SequenceNode:
-		list := make([]string, 0, len(node.Content))
-		for i, item := range node.Content {
-			// Strict: only an explicit string scalar member is accepted. An unquoted
-			// number/bool resolves to !!int/!!bool and is rejected here rather than
-			// stringified; a nested sequence/mapping is not a ScalarNode.
-			if item.Kind != yaml.ScalarNode || item.Tag != "!!str" {
-				return fmt.Errorf("parameter list member %d must be a string (got %s); numbers, booleans, and nested values are not allowed", i, paramNodeTypeLabel(item))
+// DecodeParamValueNode decodes a recipe `defaults.parameters.<key>` YAML node.
+// A string (or empty null) scalar becomes a scalar string; a YAML sequence
+// becomes a strict list of non-empty strings. Non-string members, empty members,
+// and nested/mapping values are rejected loudly rather than coerced.
+func DecodeParamValueNode(node yaml.Node) (ParamValue, error) {
+	v := node.Value()
+	switch v.Kind() {
+	case yaml.ValueKindString:
+		s, _ := v.AsStr()
+		return ScalarParam(s), nil
+	case yaml.ValueKindNull:
+		return ScalarParam(""), nil
+	case yaml.ValueKindSequence:
+		items, _ := v.AsSequence()
+		list := make([]string, 0, len(items))
+		for i, item := range items {
+			if item.Value().Kind() != yaml.ValueKindString {
+				return ParamValue{}, fmt.Errorf("parameter list member %d must be a string (got %s); numbers, booleans, and nested values are not allowed", i, paramNodeTypeLabel(item))
 			}
-			if item.Value == "" {
-				return fmt.Errorf("parameter list member %d is an empty string; empty members are not allowed (an empty prefix would match everything)", i)
+			s, _ := item.Value().AsStr()
+			if s == "" {
+				return ParamValue{}, fmt.Errorf("parameter list member %d is an empty string; empty members are not allowed (an empty prefix would match everything)", i)
 			}
-			list = append(list, item.Value)
+			list = append(list, s)
 		}
-		p.isList = true
-		p.list = list
-		p.scalar = ""
-		return nil
+		return ListParam(list), nil
 	default:
-		return fmt.Errorf("parameter value must be a string or a list of strings")
+		return ParamValue{}, fmt.Errorf("parameter value must be a string or a list of strings (got %s)", paramNodeTypeLabel(node))
 	}
 }
 
-// paramNodeTypeLabel returns a human-readable label for a rejected list member.
-func paramNodeTypeLabel(node *yaml.Node) string {
-	switch node.Kind {
-	case yaml.SequenceNode:
-		return "a nested list"
-	case yaml.MappingNode:
-		return "a mapping"
-	case yaml.ScalarNode:
-		if node.Tag != "" {
-			return node.Tag
+// DecodeParamValueMap converts a YAML node map into a validated ParamValue map.
+func DecodeParamValueMap(raw map[string]yaml.Node) (map[string]ParamValue, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	out := make(map[string]ParamValue, len(raw))
+	for k, node := range raw {
+		pv, err := DecodeParamValueNode(node)
+		if err != nil {
+			return nil, fmt.Errorf("parameter %q: %w", k, err)
 		}
-		return "a non-string scalar"
+		out[k] = pv
+	}
+	return out, nil
+}
+
+// UnmarshalParamValuesYAML decodes a YAML mapping of parameter names to ParamValue values.
+func UnmarshalParamValuesYAML(data []byte) (map[string]ParamValue, error) {
+	var raw map[string]yaml.Node
+	if err := yamlcodec.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	return DecodeParamValueMap(raw)
+}
+
+// ParamValueToYAMLNode converts p into a synthetic yaml.Node for YAML serialization.
+func ParamValueToYAMLNode(p ParamValue) yaml.Node {
+	if p.isList {
+		items := make([]yaml.Node, len(p.list))
+		for i, s := range p.list {
+			items[i] = yaml.NewSyntheticNode(yaml.StringValue(s))
+		}
+		return yaml.NewSyntheticNode(yaml.SequenceValue(items))
+	}
+	return yaml.NewSyntheticNode(yaml.StringValue(p.scalar))
+}
+
+// ParamValuesToYAMLNodes converts a ParamValue map into synthetic yaml.Node values.
+func ParamValuesToYAMLNodes(params map[string]ParamValue) map[string]yaml.Node {
+	if len(params) == 0 {
+		return nil
+	}
+	out := make(map[string]yaml.Node, len(params))
+	for k, v := range params {
+		out[k] = ParamValueToYAMLNode(v)
+	}
+	return out
+}
+
+func paramNodeTypeLabel(node yaml.Node) string {
+	switch node.Value().Kind() {
+	case yaml.ValueKindSequence:
+		return "a nested list"
+	case yaml.ValueKindMapping:
+		return "a mapping"
+	case yaml.ValueKindInt:
+		return "!!int"
+	case yaml.ValueKindFloat:
+		return "!!float"
+	case yaml.ValueKindBool:
+		return "!!bool"
+	case yaml.ValueKindNull:
+		return "!!null"
 	default:
-		return "a non-string value"
+		return node.Value().KindName()
 	}
 }

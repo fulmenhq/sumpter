@@ -14,7 +14,6 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
-	"gopkg.in/yaml.v3"
 )
 
 func NewManifestCommand() *cobra.Command {
@@ -249,9 +248,7 @@ func writeManifestToFile(manifest *recipesmanifest.Manifest, manifestPath string
 		_ = file.Close()
 	}()
 
-	encoder := yaml.NewEncoder(file)
-	encoder.SetIndent(2)
-	if err := encoder.Encode(manifest); err != nil {
+	if err := recipesmanifest.WriteManifestYAML(file, manifest); err != nil {
 		return fmt.Errorf("failed to encode manifest: %w", err)
 	}
 

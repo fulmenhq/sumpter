@@ -9,7 +9,7 @@ import (
 	"testing/fstest"
 
 	"github.com/fulmenhq/sumpter/internal/validation"
-	"gopkg.in/yaml.v3"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 func newTestPaths(t *testing.T) *Paths {
@@ -137,7 +137,7 @@ func TestLoadMainConfigWithFile(t *testing.T) {
 		},
 	}
 
-	configData, err := yaml.Marshal(testConfig)
+	configData, err := yamlcodec.Marshal(testConfig)
 	if err != nil {
 		t.Fatalf("Failed to marshal test config: %v", err)
 	}
@@ -603,7 +603,7 @@ func TestLoadRetrieveConfigWithFile(t *testing.T) {
 		},
 	}
 
-	configData, err := yaml.Marshal(testConfig)
+	configData, err := yamlcodec.Marshal(testConfig)
 	if err != nil {
 		t.Fatalf("Failed to marshal test config: %v", err)
 	}

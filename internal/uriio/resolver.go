@@ -67,8 +67,8 @@ func (r *Resolver) Resolve(name string) (HandleConfig, error) {
 		// A CLI profile reference defines or supersedes the handle's profile and
 		// supersedes any literal keys, keeping secrets out of argv.
 		hc.Profile = profile
-		hc.AccessKeyID = ""
-		hc.SecretAccessKey = ""
+		hc.AccessKeyID = Secret{}
+		hc.SecretAccessKey = Secret{}
 	}
 	return hc, nil
 }

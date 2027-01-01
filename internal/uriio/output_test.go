@@ -68,7 +68,7 @@ func TestRedactSecretsScrubsAKIDWithoutConfiguredSecret(t *testing.T) {
 // for scrubbing while a profile handle exposes nothing (the SDK holds its creds).
 func TestResolverRedactionSecrets(t *testing.T) {
 	cfg := &CredentialsConfig{Handles: map[string]HandleConfig{
-		"litkey": {Region: "us-east-1", Endpoint: "https://s3.example.com", AccessKeyID: Secret("AKIALITERAL"), SecretAccessKey: Secret("supersecret")},
+		"litkey": {Region: "us-east-1", Endpoint: "https://s3.example.com", AccessKeyID: NewSecret("AKIALITERAL"), SecretAccessKey: NewSecret("supersecret")},
 		"prof":   {Region: "us-east-1", Endpoint: "https://s3.example.com", Profile: "writer"},
 	}}
 	r := NewResolver(cfg, nil)

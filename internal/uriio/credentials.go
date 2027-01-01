@@ -1,16 +1,13 @@
 package uriio
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"regexp"
 
-	"gopkg.in/yaml.v3"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 // redactedMarker is substituted for any secret value across logs, structured
@@ -21,18 +18,34 @@ const redactedMarker = "[redacted]"
 // must never be logged, formatted, serialized, or wrapped into an error in
 // cleartext.
 //
-// It redacts itself across every output surface: fmt verbs (%v/%s/%+v/%#v via
-// String/GoString), structured logging (slog.LogValuer), JSON (MarshalJSON), and
-// YAML (MarshalYAML). The cleartext is reachable only through Reveal, which
-// callers invoke solely at the boundary that hands the value to the provider
-// SDK. Gonimbus's s3.Config carries the key as a plain string with no redaction
-// and does not zero it, so keeping the cleartext inside this type until the
-// s3.New call site is the embedder's responsibility.
-type Secret string
+// The cleartext is stored in an unexported struct field so reflection-based
+// serializers (including yamlprims.Marshal) can never emit it; the exported
+// Redacted field carries only redactedMarker when non-zero so YAML serialization
+// renders a redaction marker rather than cleartext. It also redacts itself
+// across fmt verbs (%v/%s/%+v/%#v via String/GoString), structured logging
+// (slog.LogValuer), and JSON (MarshalJSON). The cleartext is reachable only
+// through Reveal, which callers invoke solely at the boundary that hands the
+// value to the provider SDK.
+type Secret struct {
+	raw      string
+	Redacted string `yaml:"redacted,omitempty"`
+}
+
+// NewSecret wraps a cleartext credential value in a redaction-safe Secret. An
+// empty string produces the zero Secret.
+func NewSecret(cleartext string) Secret {
+	if cleartext == "" {
+		return Secret{}
+	}
+	return Secret{
+		raw:      cleartext,
+		Redacted: redactedMarker,
+	}
+}
 
 // String returns the redaction marker for a non-empty secret, or "" when unset.
 func (s Secret) String() string {
-	if s == "" {
+	if s.raw == "" {
 		return ""
 	}
 	return redactedMarker
@@ -47,17 +60,13 @@ func (s Secret) LogValue() slog.Value { return slog.StringValue(s.String()) }
 // MarshalJSON redacts when serialized to JSON.
 func (s Secret) MarshalJSON() ([]byte, error) { return json.Marshal(s.String()) }
 
-// MarshalYAML redacts when serialized to YAML. Without this, the string-alias
-// underlying type would emit the cleartext value.
-func (s Secret) MarshalYAML() (interface{}, error) { return s.String(), nil }
-
 // Reveal returns the cleartext secret. Call this only at the provider
 // construction boundary; never pass the result to a logger, formatter, error, or
 // persisted artifact.
-func (s Secret) Reveal() string { return string(s) }
+func (s Secret) Reveal() string { return s.raw }
 
 // IsZero reports whether the secret is unset.
-func (s Secret) IsZero() bool { return s == "" }
+func (s Secret) IsZero() bool { return s.raw == "" }
 
 // HandleConfig is the resolved configuration for one named credential handle.
 // It is the sumpter-owned, redaction-safe representation; the gonimbus s3.Config
@@ -174,22 +183,51 @@ func LoadCredentialsConfig(path string) (*CredentialsConfig, error) {
 	return cfg, nil
 }
 
-// parseCredentialsConfig strictly decodes the credentials YAML.
-func parseCredentialsConfig(data []byte) (*CredentialsConfig, error) {
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true) // S10: reject unknown/typo'd fields rather than silently dropping them.
+type handleConfigWire struct {
+	Profile         string `yaml:"profile,omitempty"`
+	Region          string `yaml:"region,omitempty"`
+	Endpoint        string `yaml:"endpoint,omitempty"`
+	ForcePathStyle  bool   `yaml:"force_path_style,omitempty"`
+	Insecure        bool   `yaml:"insecure,omitempty"`
+	Anonymous       bool   `yaml:"anonymous,omitempty"`
+	AccessKeyID     string `yaml:"access_key_id,omitempty"`
+	SecretAccessKey string `yaml:"secret_access_key,omitempty"`
+}
 
-	var cfg CredentialsConfig
-	if err := dec.Decode(&cfg); err != nil {
-		if errors.Is(err, io.EOF) {
-			return &CredentialsConfig{Handles: map[string]HandleConfig{}}, nil
-		}
+type credentialsConfigWire struct {
+	Handles map[string]handleConfigWire `yaml:"handles"`
+}
+
+// parseCredentialsConfig strictly decodes the credentials YAML via yamlprims
+// (which enforces unknown-field rejection and resource/alias budgets).
+func parseCredentialsConfig(data []byte) (*CredentialsConfig, error) {
+	doc, err := yamlcodec.LoadBytes(data)
+	if err != nil {
 		return nil, fmt.Errorf("uriio: parse credentials config: %w", err)
 	}
-	if cfg.Handles == nil {
-		cfg.Handles = map[string]HandleConfig{}
+	if yamlcodec.IsEmptyStream(doc) {
+		return &CredentialsConfig{Handles: map[string]HandleConfig{}}, nil
 	}
-	return &cfg, nil
+
+	var wire credentialsConfigWire
+	if err := yamlcodec.UnmarshalNode(doc.IntoRoot(), &wire); err != nil {
+		return nil, fmt.Errorf("uriio: parse credentials config: %w", err)
+	}
+
+	handles := make(map[string]HandleConfig, len(wire.Handles))
+	for name, hw := range wire.Handles {
+		handles[name] = HandleConfig{
+			Profile:         hw.Profile,
+			Region:          hw.Region,
+			Endpoint:        hw.Endpoint,
+			ForcePathStyle:  hw.ForcePathStyle,
+			Insecure:        hw.Insecure,
+			Anonymous:       hw.Anonymous,
+			AccessKeyID:     NewSecret(hw.AccessKeyID),
+			SecretAccessKey: NewSecret(hw.SecretAccessKey),
+		}
+	}
+	return &CredentialsConfig{Handles: handles}, nil
 }
 
 // validate checks handle names, the both-or-neither literal-key rule, and the

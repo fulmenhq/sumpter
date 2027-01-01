@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 // Resource is one schema file in the bundle.
@@ -60,7 +60,7 @@ func LoadBundle(fsys fs.FS) (*Bundle, error) {
 			return err
 		}
 		var doc interface{}
-		if err := yaml.Unmarshal(data, &doc); err != nil {
+		if err := yamlcodec.Unmarshal(data, &doc); err != nil {
 			return fmt.Errorf("%s: parse: %w", p, err)
 		}
 		top, ok := doc.(map[string]interface{})

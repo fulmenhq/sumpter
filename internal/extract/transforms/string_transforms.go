@@ -2,6 +2,9 @@ package transforms
 
 import (
 	"fmt"
+	"math"
+	"math/big"
+	"strconv"
 	"strings"
 
 	"golang.org/x/text/cases"
@@ -61,13 +64,16 @@ func BlindStringTransform(value string, params map[string]interface{}) (string, 
 	if m, ok := params["mode"].(string); ok {
 		mode = m
 	}
-	if c, ok := params["count"].(int); ok {
-		count = c
-	} else if c, ok := params["count"].(float64); ok {
-		count = int(c)
+	if rawCount, exists := params["count"]; exists && rawCount != nil {
+		parsedCount, err := parseBlindCount(rawCount)
+		if err != nil {
+			return "", err
+		}
+		count = parsedCount
 	}
 	if mc, ok := params["mask_char"].(string); ok && len(mc) > 0 {
-		maskChar = mc[:1] // Take first character
+		maskChars := []rune(mc)
+		maskChar = string(maskChars[0])
 	}
 
 	runes := []rune(value)
@@ -88,19 +94,62 @@ func BlindStringTransform(value string, params map[string]interface{}) (string, 
 		return strings.Repeat(maskChar, len(runes)-count) + string(runes[len(runes)-count:]), nil
 	case "keep_domain":
 		// For email-like strings, keep domain
-		if atIndex := strings.LastIndex(value, "@"); atIndex > 0 {
-			local := string(runes[:atIndex])
-			domain := string(runes[atIndex:])
+		atRuneIdx := -1
+		for idx := len(runes) - 1; idx >= 0; idx-- {
+			if runes[idx] == '@' {
+				atRuneIdx = idx
+				break
+			}
+		}
+		if atRuneIdx > 0 {
+			local := runes[:atRuneIdx]
+			domain := string(runes[atRuneIdx:])
 			if len(local) <= count {
 				return strings.Repeat(maskChar, len(local)) + domain, nil
 			}
-			return string(runes[:count]) + strings.Repeat(maskChar, len(local)-count) + domain, nil
+			return string(local[:count]) + strings.Repeat(maskChar, len(local)-count) + domain, nil
 		}
-		// Fall back to keep_first
-		return TrimTransform(value, map[string]interface{}{"mode": "keep_first", "count": count, "mask_char": maskChar})
+		// Fall back to keep_first masking when no domain separator is present
+		if count >= len(runes) {
+			return strings.Repeat(maskChar, len(runes)), nil
+		}
+		return string(runes[:count]) + strings.Repeat(maskChar, len(runes)-count), nil
 	case "mask_all":
 		return strings.Repeat(maskChar, len(runes)), nil
 	default:
 		return "", fmt.Errorf("unknown blind_string mode: %s", mode)
+	}
+}
+
+func parseBlindCount(raw interface{}) (int, error) {
+	switch c := raw.(type) {
+	case int:
+		if c < 0 {
+			return 0, fmt.Errorf("blind_string count must be non-negative, got %d", c)
+		}
+		return c, nil
+	case int64:
+		if c < 0 || c > int64(math.MaxInt) {
+			return 0, fmt.Errorf("blind_string count out of range: %d", c)
+		}
+		return int(c), nil
+	case uint64:
+		if c > uint64(math.MaxInt) {
+			return 0, fmt.Errorf("blind_string count out of range: %d", c)
+		}
+		return int(c), nil
+	case float64:
+		maxExclusive := math.Ldexp(1, strconv.IntSize-1)
+		if math.IsNaN(c) || math.IsInf(c, 0) || math.Trunc(c) != c || c < 0 || c >= maxExclusive {
+			return 0, fmt.Errorf("blind_string count must be a non-negative integer, got %v", c)
+		}
+		return int(c), nil
+	case *big.Int:
+		if c == nil || c.Sign() < 0 || !c.IsInt64() || c.Int64() > int64(math.MaxInt) {
+			return 0, fmt.Errorf("blind_string count out of range: %v", c)
+		}
+		return int(c.Int64()), nil
+	default:
+		return 0, fmt.Errorf("blind_string count must be a non-negative integer, got %T", raw)
 	}
 }

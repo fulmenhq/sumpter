@@ -4,8 +4,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"gopkg.in/yaml.v3"
 )
 
 // TestParamValueUnmarshalYAML covers SUM-040 strict parsing of recipe
@@ -34,8 +32,7 @@ func TestParamValueUnmarshalYAML(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var m map[string]ParamValue
-			err := yaml.Unmarshal([]byte(tc.yaml), &m)
+			m, err := UnmarshalParamValuesYAML([]byte(tc.yaml))
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("err = %v, want substring %q", err, tc.wantErr)

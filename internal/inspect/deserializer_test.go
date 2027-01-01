@@ -323,4 +323,73 @@ dialects:
 	if err == nil {
 		t.Error("Invalid registry should fail validation")
 	}
+
+	// ValidateRegistryFile must also reject YAML 1.1 underscore numerals and merge keys
+	for name, badYAML := range map[string]string{
+		"yaml11_underscored_weight": `registry_version: "v0.1.0"
+last_updated: "2025-09-17T17:00:00Z"
+dialects:
+  - dialect_id: "valid-dialect"
+    name: "Valid Dialect"
+    description: "Valid test dialect"
+    status: "active"
+    priority: "low"
+    realm: "general"
+    patterns:
+      - pattern_id: "valid-pattern"
+        name: "Valid Pattern"
+        selector: "local-name()='valid'"
+        weight: 0.5_0
+        ecosystem: "test"
+`,
+		"merge_key": `base: &base
+  registry_version: "v0.1.0"
+<<: *base
+last_updated: "2025-09-17T17:00:00Z"
+dialects: []
+`,
+	} {
+		badPath := filepath.Join(tempDir, name+".yaml")
+		if err := os.WriteFile(badPath, []byte(badYAML), 0644); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+		if err := deserializer.ValidateRegistryFile(badPath); err == nil {
+			t.Errorf("%s: expected ValidateRegistryFile to reject YAML 1.1 / merge-key input", name)
+		}
+	}
+}
+
+func TestRegistryDeserializer_DateOnlyTimestampAndUnknownFieldRejection(t *testing.T) {
+	var reg DialectRegistry
+	err := unmarshalDialectRegistryYAML([]byte(`registry_version: "v0.1.0"
+last_updated: "2026-10-01"
+dialects:
+  - dialect_id: "d1"
+    name: "D1"
+    description: "Date-only test"
+    status: "active"
+    priority: "low"
+    realm: "general"
+    patterns:
+      - pattern_id: "p1"
+        name: "P1"
+        selector: "local-name()='x'"
+        weight: 0.5
+        ecosystem: "test"
+`), &reg)
+	if err != nil {
+		t.Fatalf("unmarshalDialectRegistryYAML date-only last_updated failed: %v", err)
+	}
+	if reg.LastUpdated.Year() != 2026 || int(reg.LastUpdated.Month()) != 10 || reg.LastUpdated.Day() != 1 {
+		t.Fatalf("unexpected parsed LastUpdated: %v", reg.LastUpdated)
+	}
+
+	var bad DialectRegistry
+	if err := unmarshalDialectRegistryYAML([]byte(`registry_version: "v0.1.0"
+last_updated: "2026-10-01T00:00:00Z"
+unexpected_key: true
+dialects: []
+`), &bad); err == nil {
+		t.Fatal("expected unmarshalDialectRegistryYAML to reject unknown field")
+	}
 }

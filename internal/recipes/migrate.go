@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 // StarterContentVersion is the SemVer value stamped onto recipe manifests
@@ -67,7 +67,7 @@ func MigrateBytes(data []byte) ([]byte, MigrationAction, error) {
 	// manifests are by definition missing content_version and would fail the
 	// strict path; the migrate command's job is to fix that.
 	var probe map[string]any
-	if err := yaml.Unmarshal(data, &probe); err != nil {
+	if err := yamlcodec.Unmarshal(data, &probe); err != nil {
 		return nil, "", fmt.Errorf("manifest is not valid YAML: %w", err)
 	}
 
@@ -135,7 +135,7 @@ func MigrateBytes(data []byte) ([]byte, MigrationAction, error) {
 
 	// Verify the rewritten bytes still parse and now declare content_version.
 	var verify map[string]any
-	if err := yaml.Unmarshal([]byte(out), &verify); err != nil {
+	if err := yamlcodec.Unmarshal([]byte(out), &verify); err != nil {
 		return nil, "", fmt.Errorf("internal error: rewritten manifest is not valid YAML: %w", err)
 	}
 	got, ok := verify["content_version"].(string)

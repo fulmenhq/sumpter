@@ -11,7 +11,7 @@ import (
 	"github.com/fulmenhq/sumpter/internal/assets"
 	"github.com/fulmenhq/sumpter/internal/utils"
 	"github.com/fulmenhq/sumpter/internal/validation"
-	"gopkg.in/yaml.v3"
+	"github.com/fulmenhq/sumpter/internal/yamlcodec"
 )
 
 // Loader handles configuration file loading and validation
@@ -74,7 +74,7 @@ func (l *Loader) LoadMainConfig() (*MainConfig, error) {
 
 	// Parse config after validation
 	var config MainConfig
-	if err := yaml.Unmarshal(data, &config); err != nil {
+	if err := yamlcodec.Unmarshal(data, &config); err != nil {
 		return nil, fmt.Errorf("failed to parse config file %s: %w", configPath, err)
 	}
 
@@ -114,7 +114,7 @@ func (l *Loader) LoadLoggerConfig() (*LoggerConfig, error) {
 
 	// Parse config after validation
 	var config LoggerConfig
-	if err := yaml.Unmarshal(data, &config); err != nil {
+	if err := yamlcodec.Unmarshal(data, &config); err != nil {
 		return nil, fmt.Errorf("failed to parse logger config file %s: %w", configPath, err)
 	}
 
@@ -154,7 +154,7 @@ func (l *Loader) LoadPIIConfig() (*PIIConfig, error) {
 
 	// Parse config after validation
 	var config PIIConfig
-	if err := yaml.Unmarshal(data, &config); err != nil {
+	if err := yamlcodec.Unmarshal(data, &config); err != nil {
 		return nil, fmt.Errorf("failed to parse PII config file %s: %w", configPath, err)
 	}
 
@@ -183,7 +183,7 @@ func (l *Loader) saveConfig(path string, config interface{}) error {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
 
-	data, err := yaml.Marshal(config)
+	data, err := yamlcodec.Marshal(config)
 	if err != nil {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
@@ -366,7 +366,7 @@ func (l *Loader) LoadRetrieveConfig(configPath string) (*RetrieveConfig, error) 
 
 	// Convert YAML schema to JSON for validation
 	var schemaInterface interface{}
-	if err := yaml.Unmarshal(schemaBytes, &schemaInterface); err != nil {
+	if err := yamlcodec.Unmarshal(schemaBytes, &schemaInterface); err != nil {
 		return nil, fmt.Errorf("failed to parse schema YAML: %w", err)
 	}
 	jsonSchemaBytes, err := json.Marshal(schemaInterface)
@@ -376,7 +376,7 @@ func (l *Loader) LoadRetrieveConfig(configPath string) (*RetrieveConfig, error) 
 
 	// Validate data against schema
 	var dataInterface interface{}
-	if err := yaml.Unmarshal(data, &dataInterface); err != nil {
+	if err := yamlcodec.Unmarshal(data, &dataInterface); err != nil {
 		return nil, fmt.Errorf("failed to parse config YAML: %w", err)
 	}
 
@@ -390,7 +390,7 @@ func (l *Loader) LoadRetrieveConfig(configPath string) (*RetrieveConfig, error) 
 
 	// Parse config after validation
 	var config RetrieveConfig
-	if err := yaml.Unmarshal(data, &config); err != nil {
+	if err := yamlcodec.Unmarshal(data, &config); err != nil {
 		return nil, fmt.Errorf("failed to parse retrieve config file %s: %w", configPath, err)
 	}
 

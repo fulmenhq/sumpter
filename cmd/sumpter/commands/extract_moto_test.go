@@ -112,8 +112,8 @@ func (m motoEnv) handleConfig() uriio.HandleConfig {
 	if m.profile != "" {
 		hc.Profile = m.profile
 	} else {
-		hc.AccessKeyID = uriio.Secret(m.keyID)
-		hc.SecretAccessKey = uriio.Secret(m.secret)
+		hc.AccessKeyID = uriio.NewSecret(m.keyID)
+		hc.SecretAccessKey = uriio.NewSecret(m.secret)
 	}
 	return hc
 }
