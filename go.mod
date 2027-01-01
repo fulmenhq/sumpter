@@ -6,6 +6,8 @@ require (
 	github.com/3leaps/canonprims v0.2.1
 	github.com/3leaps/gonimbus v0.6.4
 	github.com/3leaps/seekable-zstd/bindings/go v0.0.0-20261219041206-caa622827757
+	github.com/3leaps/sysprims v0.7.3
+	github.com/3leaps/yamlprims v0.5.2
 	github.com/antchfx/xmlquery v1.6.0
 	github.com/antchfx/xpath v1.4.1
 	github.com/aws/aws-sdk-go-v2 v1.48.0

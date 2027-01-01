@@ -3,28 +3,20 @@ package provenance
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
-	"strconv"
-	"strings"
 
 	"github.com/3leaps/canonprims/canon"
+	"github.com/3leaps/yamlprims/yaml"
 	"golang.org/x/text/unicode/norm"
-	"gopkg.in/yaml.v3"
 )
 
 const (
-	hashPrefix       = "sha256:"
-	maxSafeJSONInt   = int64(1<<53 - 1)
-	minSafeJSONInt   = -maxSafeJSONInt
-	recipeHashGlue   = "\n---\n"
-	yamlIntTag       = "!!int"
-	yamlFloatTag     = "!!float"
-	yamlStringTag    = "!!str"
-	yamlBoolTag      = "!!bool"
-	yamlNullTag      = "!!null"
-	yamlTimestampTag = "!!timestamp"
+	hashPrefix             = "sha256:"
+	recipeHashGlue         = "\n---\n"
+	defaultProvenanceBytes = 16 << 20
+	maxProvenanceYAMLDepth = 255
 )
 
 // recipeJCSLimits leaves canonprims' resource limits open: recipe assets are
@@ -37,28 +29,39 @@ var recipeJCSLimits = canon.Limits{
 	MaxStringBytes:   math.MaxInt,
 }
 
-// CanonicalizeYAML parses YAML into generic JSON-compatible data, normalizes
-// string keys and values to NFC, and returns RFC 8785 JCS bytes.
+// CanonicalizeYAML parses a single YAML document via yamlprims, rejects YAML
+// aliases and merge keys, normalizes string keys and values to Unicode NFC,
+// projects to RFC 7493 I-JSON, and returns RFC 8785 JCS bytes via canonprims.
 func CanonicalizeYAML(data []byte) ([]byte, error) {
-	var root yaml.Node
-	if err := yaml.Unmarshal(data, &root); err != nil {
-		return nil, fmt.Errorf("parse YAML: %w", err)
-	}
-	if len(root.Content) == 0 {
-		return nil, fmt.Errorf("YAML document is empty")
+	opts := provenanceYAMLOptions(len(data))
+	doc, yerr := yaml.LoadBytes(data, opts)
+	if yerr != nil {
+		if yerr.Kind == yaml.ErrorKindLimitExceeded && yerr.Detail.Limit == yaml.LimitMaxAliasEvents {
+			return nil, fmt.Errorf("YAML aliases are not supported in canonical provenance input")
+		}
+		return nil, fmt.Errorf("parse YAML: %w", yerr)
 	}
 
-	value, err := yamlNodeToJSON(root.Content[0])
+	root := doc.IntoRoot()
+	if !doc.ExplicitStart() && root.Value().IsNull() {
+		if span, ok := root.Span(); ok && span.Start.ByteOffset == span.End.ByteOffset {
+			return nil, errors.New("YAML document is empty")
+		}
+	}
+
+	normalized, err := normalizeProvenanceNode(root)
 	if err != nil {
 		return nil, err
 	}
 
-	jsonData, err := json.Marshal(value)
-	if err != nil {
-		return nil, fmt.Errorf("marshal normalized YAML as JSON: %w", err)
+	ijsonOpts := opts
+	ijsonOpts.UnknownTags = yaml.UnknownTagsReject
+	jsonText, yerr := yaml.EncodeIJSONWith(normalized, ijsonOpts)
+	if yerr != nil {
+		return nil, fmt.Errorf("project normalized YAML to I-JSON: %w", yerr)
 	}
 
-	canonical, err := canon.Canonicalize(canon.JCS, jsonData, recipeJCSLimits)
+	canonical, err := canon.Canonicalize(canon.JCS, []byte(jsonText), recipeJCSLimits)
 	if err != nil {
 		return nil, fmt.Errorf("canonicalize JSON using RFC 8785 JCS: %w", err)
 	}
@@ -97,124 +100,129 @@ func RecipeContentHash(signatureYAML, extractYAML []byte, applicabilityYAML ...[
 	return hashPrefix + hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func yamlNodeToJSON(node *yaml.Node) (interface{}, error) {
-	if node == nil {
-		return nil, nil
-	}
+func provenanceYAMLOptions(inputLen int) yaml.Options {
+	base := max(inputLen, defaultProvenanceBytes)
+	ownedBytes := satMulProvenance(base, 8)
+	scalarBytes := min(satMulProvenance(base, 2), ownedBytes)
 
-	switch node.Kind {
-	case yaml.DocumentNode:
-		if len(node.Content) == 0 {
-			return nil, nil
+	opts := yaml.DefaultOptions()
+	opts.MergeKeys = yaml.MergeKeysReject
+	opts.UnknownTags = yaml.UnknownTagsPreserve
+	opts.Limits = yaml.Limits{
+		MaxInputBytes:     satAddProvenance(base, 1),
+		MaxDepth:          maxProvenanceYAMLDepth,
+		MaxNodes:          max(2_000_000, satAddProvenance(inputLen, 1)),
+		MaxExpandedNodes:  max(2_000_000, satAddProvenance(inputLen, 1)),
+		MaxAliasEvents:    1,
+		MaxOwnedBytes:     ownedBytes,
+		MaxScalarBytes:    scalarBytes,
+		MaxKeyBytes:       scalarBytes,
+		MaxMappingEntries: max(1_000_000, inputLen/2+1),
+		MaxDocuments:      1,
+		MaxOutputBytes:    ownedBytes,
+		MaxWarnings:       1_000,
+	}
+	return opts
+}
+
+func normalizeProvenanceNode(n yaml.Node) (yaml.Node, error) {
+	for {
+		if via := n.Via(); via != nil && via.Kind == yaml.ViaKindAlias {
+			return yaml.Node{}, fmt.Errorf("YAML aliases are not supported in canonical provenance input")
 		}
-		return yamlNodeToJSON(node.Content[0])
-	case yaml.MappingNode:
-		return yamlMappingToJSON(node)
-	case yaml.SequenceNode:
-		values := make([]interface{}, 0, len(node.Content))
-		for _, child := range node.Content {
-			value, err := yamlNodeToJSON(child)
-			if err != nil {
-				return nil, err
+		if t, ok := n.Value().AsTagged(); ok && t != nil {
+			inner := t.Value()
+			if inner == nil {
+				return yaml.NewSyntheticNode(yaml.NullValue()), nil
 			}
-			values = append(values, value)
+			n = *inner
+			continue
 		}
-		return values, nil
-	case yaml.ScalarNode:
-		return yamlScalarToJSON(node)
-	case yaml.AliasNode:
-		return nil, fmt.Errorf("YAML aliases are not supported in canonical provenance input")
+		break
+	}
+
+	v := n.Value()
+	switch v.Kind() {
+	case yaml.ValueKindNull, yaml.ValueKindBool, yaml.ValueKindInt, yaml.ValueKindFloat:
+		return yaml.NewSyntheticNode(v), nil
+	case yaml.ValueKindString:
+		s, _ := v.AsStr()
+		return yaml.NewSyntheticNode(yaml.StringValue(norm.NFC.String(s))), nil
+	case yaml.ValueKindSequence:
+		items, _ := v.AsSequence()
+		out := make([]yaml.Node, len(items))
+		for i := range items {
+			normItem, err := normalizeProvenanceNode(items[i])
+			if err != nil {
+				return yaml.Node{}, err
+			}
+			out[i] = normItem
+		}
+		return yaml.NewSyntheticNode(yaml.SequenceValue(out)), nil
+	case yaml.ValueKindMapping:
+		m, _ := v.AsMapping()
+		entries := m.Entries()
+		outMap := yaml.NewMappingWithCapacity(len(entries))
+		for i := range entries {
+			keyStr, err := normalizeProvenanceKey(entries[i].Key)
+			if err != nil {
+				return yaml.Node{}, err
+			}
+			normVal, err := normalizeProvenanceNode(entries[i].Value)
+			if err != nil {
+				return yaml.Node{}, err
+			}
+			if insErr := outMap.InsertNew(yaml.NewSyntheticNode(yaml.StringValue(keyStr)), normVal); insErr != nil {
+				return yaml.Node{}, fmt.Errorf("duplicate YAML mapping key after NFC normalization: %q", keyStr)
+			}
+		}
+		return yaml.NewSyntheticNode(yaml.MappingValue(outMap)), nil
 	default:
-		return nil, fmt.Errorf("unsupported YAML node kind %d", node.Kind)
+		return yaml.Node{}, fmt.Errorf("unsupported YAML value kind %s", v.KindName())
 	}
 }
 
-func yamlMappingToJSON(node *yaml.Node) (map[string]interface{}, error) {
-	if len(node.Content)%2 != 0 {
-		return nil, fmt.Errorf("invalid YAML mapping node")
+func normalizeProvenanceKey(k yaml.Node) (string, error) {
+	for {
+		if via := k.Via(); via != nil && via.Kind == yaml.ViaKindAlias {
+			return "", fmt.Errorf("YAML aliases are not supported in canonical provenance input")
+		}
+		if t, ok := k.Value().AsTagged(); ok && t != nil {
+			inner := t.Value()
+			if inner == nil {
+				return "", fmt.Errorf("YAML mapping keys must be scalar strings")
+			}
+			k = *inner
+			continue
+		}
+		break
 	}
-
-	values := make(map[string]interface{}, len(node.Content)/2)
-	for i := 0; i < len(node.Content); i += 2 {
-		keyNode := node.Content[i]
-		if keyNode.Kind != yaml.ScalarNode {
-			return nil, fmt.Errorf("YAML mapping keys must be scalar strings")
-		}
-		key := norm.NFC.String(keyNode.Value)
-		if key == "" {
-			return nil, fmt.Errorf("YAML mapping keys must not be empty")
-		}
-		if _, exists := values[key]; exists {
-			return nil, fmt.Errorf("duplicate YAML mapping key after NFC normalization: %q", key)
-		}
-
-		value, err := yamlNodeToJSON(node.Content[i+1])
-		if err != nil {
-			return nil, err
-		}
-		values[key] = value
+	if k.Value().Kind() != yaml.ValueKindString {
+		return "", fmt.Errorf("YAML mapping keys must be scalar strings")
 	}
-
-	return values, nil
+	raw, _ := k.Value().AsStr()
+	key := norm.NFC.String(raw)
+	if key == "" {
+		return "", fmt.Errorf("YAML mapping keys must not be empty")
+	}
+	return key, nil
 }
 
-func yamlScalarToJSON(node *yaml.Node) (interface{}, error) {
-	switch node.Tag {
-	case yamlNullTag:
-		return nil, nil
-	case yamlBoolTag:
-		return strconv.ParseBool(strings.ToLower(node.Value))
-	case yamlStringTag, yamlTimestampTag:
-		return norm.NFC.String(node.Value), nil
-	case yamlIntTag:
-		return parseSafeJSONInt(node.Value)
-	case yamlFloatTag:
-		return parseFiniteFloat(node.Value)
-	default:
-		// Preserve unknown scalar tags as strings rather than guessing at
-		// domain-specific semantics.
-		return norm.NFC.String(node.Value), nil
+func satAddProvenance(a, b int) int {
+	const ceiling = math.MaxInt / 2
+	if a >= ceiling-b {
+		return ceiling
 	}
+	return a + b
 }
 
-func parseSafeJSONInt(raw string) (interface{}, error) {
-	value := strings.ReplaceAll(raw, "_", "")
-	value = strings.TrimPrefix(value, "+")
-
-	if strings.HasPrefix(value, "-") {
-		parsed, err := strconv.ParseInt(value, 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("parse YAML integer %q: %w", raw, err)
-		}
-		if parsed < minSafeJSONInt {
-			return nil, fmt.Errorf("YAML integer %q exceeds RFC 8785/I-JSON safe integer range", raw)
-		}
-		return parsed, nil
+func satMulProvenance(a, factor int) int {
+	const ceiling = math.MaxInt / 2
+	if a <= 0 || factor <= 0 {
+		return 1
 	}
-
-	parsed, err := strconv.ParseUint(value, 10, 64)
-	if err != nil {
-		return nil, fmt.Errorf("parse YAML integer %q: %w", raw, err)
+	if a >= ceiling/factor {
+		return ceiling
 	}
-	if parsed > uint64(maxSafeJSONInt) {
-		return nil, fmt.Errorf("YAML integer %q exceeds RFC 8785/I-JSON safe integer range", raw)
-	}
-	return int64(parsed), nil
-}
-
-func parseFiniteFloat(raw string) (interface{}, error) {
-	value := strings.ReplaceAll(raw, "_", "")
-	switch strings.ToLower(value) {
-	case ".nan", "+.nan", "-.nan", ".inf", "+.inf", "-.inf":
-		return nil, fmt.Errorf("YAML float %q is not finite", raw)
-	}
-
-	parsed, err := strconv.ParseFloat(value, 64)
-	if err != nil {
-		return nil, fmt.Errorf("parse YAML float %q: %w", raw, err)
-	}
-	if math.IsNaN(parsed) || math.IsInf(parsed, 0) {
-		return nil, fmt.Errorf("YAML float %q is not finite", raw)
-	}
-	return parsed, nil
+	return a * factor
 }

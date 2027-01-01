@@ -20,6 +20,10 @@ github.com/3leaps/gonimbus v0.6.4 h1:oD6of0aW/G4SLh6vC01xt0PIfy6j/tw4uZpN/jfFM0o
 github.com/3leaps/gonimbus v0.6.4/go.mod h1:mrrACkS2WMKvRa22M4giFE4NuCC/hXC3851qbvIaz7Q=
 github.com/3leaps/seekable-zstd/bindings/go v0.0.0-20261219041206-caa622827757 h1:/KJdhPnpCvDITK+DInWxAeN6DR8flcFUqGU+fRFupqs=
 github.com/3leaps/seekable-zstd/bindings/go v0.0.0-20261219041206-caa622827757/go.mod h1:nw9DJfJ3K6izWscHYWv5A0f0TqTeNQGd0CmAUmBGIy4=
+github.com/3leaps/sysprims v0.7.3 h1:bP2Z06f+cGyk6lJzvENP1rrc4ZZbwbvkETHnKABFQAw=
+github.com/3leaps/sysprims v0.7.3/go.mod h1:LJBzCvNtYvFjJBDX263vYYMyp3I4Vt2tZZxdDeOJzdo=
+github.com/3leaps/yamlprims v0.5.2 h1:65NMzbnpQQ9c4crH5MG6wRwpUDDBasNm92pB8MIVEw0=
+github.com/3leaps/yamlprims v0.5.2/go.mod h1:pmG5H0KnQzAQNNr7oDVncZq8uw0pihOLH+nH+nlxOuE=
 github.com/DATA-DOG/go-sqlmock v1.5.2 h1:OcvFkGmslmlZibjAjaHm3L//6LiuBgolP7OputlJIzU=
 github.com/DATA-DOG/go-sqlmock v1.5.2/go.mod h1:88MAG/4G7SMwSE3CeA0ZKzrT5CiOU3OJ+JlNzwDqpNU=
 github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.63.0 h1:IRqLaCkFN7i+bo7eZFIITa2HP2aXZQvU0VQBEqgUrDs=
